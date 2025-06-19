@@ -9,7 +9,7 @@ public enum ModuleFactory {
     ///   - productType: 제품 타입 (기본값: .staticFramework)
     ///   - deploymentTarget: 배포 타겟 (기본값: .iOS16)
     ///   - hasTests: Tests 타겟 포함 여부 (기본값: false)
-    /// - Returns: Project (구현은 M2)
+    /// - Returns: Project
     public static func makeCore(
         name: String,
         dependencies: [CoreDependency] = [],
@@ -17,7 +17,39 @@ public enum ModuleFactory {
         deploymentTarget: ModuleDeploymentTarget = .iOS16,
         hasTests: Bool = false
     ) -> Project {
-        fatalError("M2에서 구현 예정")
+        var targets: [Target] = []
+        
+        // 주 타겟
+        let mainTarget = Target.target(
+            name: name,
+            destinations: [.iPhone, .iPad],
+            product: productType.toTuist,
+            bundleId: "io.tuistplatform.core.\(name.lowercased())",
+            deploymentTargets: deploymentTarget.toTuist,
+            infoPlist: .default,
+            sources: ["\(name)/Sources/**"],
+            dependencies: dependencies.map { convertCoreDependency($0) }
+        )
+        targets.append(mainTarget)
+        
+        // Tests 타겟
+        if hasTests {
+            let testsTarget = Target.target(
+                name: "\(name)Tests",
+                destinations: [.iPhone, .iPad],
+                product: .unitTests,
+                bundleId: "io.tuistplatform.core.\(name.lowercased()).tests",
+                infoPlist: .default,
+                sources: ["\(name)/Tests/**"],
+                dependencies: [.target(name: name)]
+            )
+            targets.append(testsTarget)
+        }
+        
+        return Project(
+            name: name,
+            targets: targets
+        )
     }
     
     /// Feature 모듈 생성
@@ -27,7 +59,7 @@ public enum ModuleFactory {
     ///   - productType: 제품 타입 (기본값: .staticFramework)
     ///   - deploymentTarget: 배포 타겟 (기본값: .iOS16)
     ///   - hasTests: Tests 타겟 포함 여부 (기본값: false)
-    /// - Returns: Project (구현은 M2)
+    /// - Returns: Project
     public static func makeFeature(
         name: String,
         dependencies: [FeatureDependency] = [],
@@ -35,6 +67,57 @@ public enum ModuleFactory {
         deploymentTarget: ModuleDeploymentTarget = .iOS16,
         hasTests: Bool = false
     ) -> Project {
-        fatalError("M2에서 구현 예정")
+        var targets: [Target] = []
+        
+        let mainTarget = Target.target(
+            name: name,
+            destinations: [.iPhone, .iPad],
+            product: productType.toTuist,
+            bundleId: "io.tuistplatform.feature.\(name.lowercased())",
+            deploymentTargets: deploymentTarget.toTuist,
+            infoPlist: .default,
+            sources: ["\(name)/Sources/**"],
+            dependencies: dependencies.map { convertFeatureDependency($0) }
+        )
+        targets.append(mainTarget)
+        
+        if hasTests {
+            let testsTarget = Target.target(
+                name: "\(name)Tests",
+                destinations: [.iPhone, .iPad],
+                product: .unitTests,
+                bundleId: "io.tuistplatform.feature.\(name.lowercased()).tests",
+                infoPlist: .default,
+                sources: ["\(name)/Tests/**"],
+                dependencies: [.target(name: name)]
+            )
+            targets.append(testsTarget)
+        }
+        
+        return Project(
+            name: name,
+            targets: targets
+        )
+    }
+    
+    // MARK: - Private Helpers
+    
+    private static func convertCoreDependency(_ dep: CoreDependency) -> TargetDependency {
+        switch dep {
+        case .core(let name):
+            return .project(target: name, path: .relativeToRoot("Modules/\(name)"))
+        case .external(let name):
+            return .external(name: name)
+        }
+    }
+    
+    private static func convertFeatureDependency(_ dep: FeatureDependency) -> TargetDependency {
+        switch dep {
+        case .core(let name):
+            return .project(target: name, path: .relativeToRoot("Modules/\(name)"))
+        case .external(let name):
+            return .external(name: name)
+        }
     }
 }
+
