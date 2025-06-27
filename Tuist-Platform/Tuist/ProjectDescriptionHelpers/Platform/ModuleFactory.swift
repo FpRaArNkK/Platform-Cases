@@ -27,7 +27,7 @@ public enum ModuleFactory {
             bundleId: "io.tuistplatform.core.\(name.lowercased())",
             deploymentTargets: deploymentTarget.toTuist,
             infoPlist: .default,
-            sources: ["\(name)/Sources/**"],
+            sources: ["Sources/**"],
             dependencies: dependencies.map { convertCoreDependency($0) }
         )
         targets.append(mainTarget)
@@ -39,8 +39,9 @@ public enum ModuleFactory {
                 destinations: [.iPhone, .iPad],
                 product: .unitTests,
                 bundleId: "io.tuistplatform.core.\(name.lowercased()).tests",
+                deploymentTargets: deploymentTarget.toTuist,
                 infoPlist: .default,
-                sources: ["\(name)/Tests/**"],
+                sources: ["Tests/**"],
                 dependencies: [.target(name: name)]
             )
             targets.append(testsTarget)
@@ -76,7 +77,7 @@ public enum ModuleFactory {
             bundleId: "io.tuistplatform.feature.\(name.lowercased())",
             deploymentTargets: deploymentTarget.toTuist,
             infoPlist: .default,
-            sources: ["\(name)/Sources/**"],
+            sources: ["Sources/**"],
             dependencies: dependencies.map { convertFeatureDependency($0) }
         )
         targets.append(mainTarget)
@@ -87,8 +88,9 @@ public enum ModuleFactory {
                 destinations: [.iPhone, .iPad],
                 product: .unitTests,
                 bundleId: "io.tuistplatform.feature.\(name.lowercased()).tests",
+                deploymentTargets: deploymentTarget.toTuist,
                 infoPlist: .default,
-                sources: ["\(name)/Tests/**"],
+                sources: ["Tests/**"],
                 dependencies: [.target(name: name)]
             )
             targets.append(testsTarget)
