@@ -78,3 +78,88 @@ xcodebuild -scheme MyCoreModule build
 
 - `Modules/CoreKit/` - Core 모듈 예시
 - `Modules/FeatureHome/` - Feature 모듈 예시
+
+---
+
+## 고급 사용법
+
+### Product Type
+
+**Static Framework** (기본값):
+```swift
+ModuleFactory.makeCore(
+    name: "MyCore",
+    productType: .staticFramework
+)
+```
+
+**Dynamic Framework**:
+```swift
+ModuleFactory.makeCore(
+    name: "MyCore",
+    productType: .framework
+)
+```
+
+### Deployment Target
+
+```swift
+ModuleFactory.makeCore(
+    name: "MyCore",
+    deploymentTarget: .iOS17  // iOS 17.0+
+)
+```
+
+**옵션**:
+- `.iOS16` (기본값) - iOS 16.0+
+- `.iOS17` - iOS 17.0+
+- `.iOS18` - iOS 18.0+
+
+### 의존성 설정
+
+**Core 모듈 참조**:
+```swift
+ModuleFactory.makeFeature(
+    name: "FeatureProfile",
+    dependencies: [
+        .core("CoreKit"),
+        .core("CoreNetwork")
+    ]
+)
+```
+
+**External 패키지** (SPM):
+```swift
+dependencies: [
+    .external("Alamofire"),
+    .external("RxSwift")
+]
+```
+
+### Tests 비활성화
+
+```swift
+ModuleFactory.makeCore(
+    name: "CoreUtility",
+    hasTests: false  // Tests 타겟 생성 안함
+)
+```
+
+---
+
+## 제약사항
+
+### 의존성 방향 규칙
+
+```
+Feature → Core  ✅ 허용
+Feature → Feature  ❌ 금지 (컴파일 에러)
+Core → Core  ✅ 허용
+Core → Feature  ❌ 금지 (컴파일 에러)
+```
+
+**타입 시스템으로 강제**:
+- `FeatureDependency`에는 `.feature()` case가 없음
+- Feature 모듈은 다른 Feature에 의존할 수 없음
+- 의존성 방향 위반은 컴파일 타임에 방지됨
+
