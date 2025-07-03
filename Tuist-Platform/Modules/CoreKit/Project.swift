@@ -4,5 +4,6 @@ import ProjectDescriptionHelpers
 let project = ModuleFactory.makeCore(
     name: "CoreKit",
     dependencies: [],
-    hasTests: true
+    hasTests: true,
+    hasExample: true
 )
