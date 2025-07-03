@@ -9,13 +9,15 @@ public enum ModuleFactory {
     ///   - productType: 제품 타입 (기본값: .staticFramework)
     ///   - deploymentTarget: 배포 타겟 (기본값: .iOS16)
     ///   - hasTests: Tests 타겟 포함 여부 (기본값: false)
+    ///   - hasExample: Example 타겟 포함 여부 (기본값: false)
     /// - Returns: Project
     public static func makeCore(
         name: String,
         dependencies: [CoreDependency] = [],
         productType: ModuleProductType = .staticFramework,
         deploymentTarget: ModuleDeploymentTarget = .iOS16,
-        hasTests: Bool = false
+        hasTests: Bool = false,
+        hasExample: Bool = false
     ) -> Project {
         var targets: [Target] = []
         
@@ -46,7 +48,17 @@ public enum ModuleFactory {
             )
             targets.append(testsTarget)
         }
-        
+
+        // Example 타겟
+        if hasExample {
+            let exampleTarget = makeExampleTarget(
+                name: name,
+                bundleIdPrefix: "io.tuistplatform.core",
+                deploymentTarget: deploymentTarget
+            )
+            targets.append(exampleTarget)
+        }
+
         return Project(
             name: name,
             targets: targets
@@ -60,13 +72,15 @@ public enum ModuleFactory {
     ///   - productType: 제품 타입 (기본값: .staticFramework)
     ///   - deploymentTarget: 배포 타겟 (기본값: .iOS16)
     ///   - hasTests: Tests 타겟 포함 여부 (기본값: false)
+    ///   - hasExample: Example 타겟 포함 여부 (기본값: false)
     /// - Returns: Project
     public static func makeFeature(
         name: String,
         dependencies: [FeatureDependency] = [],
         productType: ModuleProductType = .staticFramework,
         deploymentTarget: ModuleDeploymentTarget = .iOS16,
-        hasTests: Bool = false
+        hasTests: Bool = false,
+        hasExample: Bool = false
     ) -> Project {
         var targets: [Target] = []
         
@@ -95,7 +109,17 @@ public enum ModuleFactory {
             )
             targets.append(testsTarget)
         }
-        
+
+        // Example 타겟
+        if hasExample {
+            let exampleTarget = makeExampleTarget(
+                name: name,
+                bundleIdPrefix: "io.tuistplatform.feature",
+                deploymentTarget: deploymentTarget
+            )
+            targets.append(exampleTarget)
+        }
+
         return Project(
             name: name,
             targets: targets
@@ -103,7 +127,25 @@ public enum ModuleFactory {
     }
     
     // MARK: - Private Helpers
-    
+
+    private static func makeExampleTarget(
+        name: String,
+        bundleIdPrefix: String,
+        deploymentTarget: ModuleDeploymentTarget
+    ) -> Target {
+        return Target.target(
+            name: "\(name)Example",
+            destinations: [.iPhone, .iPad],
+            product: .app,
+            bundleId: "\(bundleIdPrefix).\(name.lowercased()).example",
+            deploymentTargets: deploymentTarget.toTuist,
+            infoPlist: .default,
+            sources: ["Examples/Sources/**"],
+            resources: ["Examples/Resources/**"],
+            dependencies: [.target(name: name)]
+        )
+    }
+
     private static func convertCoreDependency(_ dep: CoreDependency) -> TargetDependency {
         switch dep {
         case .core(let name):
