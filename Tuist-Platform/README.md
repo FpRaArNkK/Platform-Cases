@@ -145,6 +145,52 @@ ModuleFactory.makeCore(
 )
 ```
 
+### Example 타겟 (M4)
+
+모듈별 독립 실행 가능한 Example App을 생성할 수 있습니다.
+
+**디렉토리 구조**:
+```bash
+mkdir -p Modules/MyModule/Examples/Sources
+mkdir -p Modules/MyModule/Examples/Resources
+```
+
+**Project.swift**:
+```swift
+ModuleFactory.makeCore(
+    name: "MyModule",
+    hasExample: true  // [Name]Example App 타겟 생성
+)
+```
+
+**Examples/Sources/AppDelegate.swift**:
+```swift
+import UIKit
+
+@main
+class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        window = UIWindow(frame: UIScreen.main.bounds)
+        window?.rootViewController = UIViewController()
+        window?.rootViewController?.view.backgroundColor = .white
+        window?.makeKeyAndVisible()
+        return true
+    }
+}
+```
+
+**빌드**:
+```bash
+cd Modules/MyModule
+tuist generate
+xcodebuild -project MyModule.xcodeproj -target MyModuleExample \
+  CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+  build
+```
+
+**사용 예시**: [Modules/CoreKit/](Modules/CoreKit/)
+
 ---
 
 ## 제약사항
