@@ -1,0 +1,30 @@
+# Xcode
+*.xcodeproj
+*.xcworkspace
+*.xcuserdata
+xcuserdata/
+
+# Build artifacts
+build/
+.build/
+Derived/
+DerivedData/
+
+# SPM
+.swiftpm/
+Package.resolved
+
+# Tuist
+.tuist-bin/
+.tuist-version
+Tuist/Dependencies/
+
+# macOS
+.DS_Store
+*.swp
+*.swo
+*~
+
+# IDE
+.vscode/
+.idea/
