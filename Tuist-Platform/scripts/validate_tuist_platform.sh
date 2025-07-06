@@ -25,15 +25,15 @@ echo "✅ Layer 2 passed"
 # Layer 3: Build
 echo ""
 echo "[Layer 3] Building..."
-(cd Modules/CoreKit && xcodebuild -scheme CoreKit -sdk iphonesimulator build > /dev/null 2>&1) || { echo "❌ CoreKit build failed"; exit 3; }
-(cd Modules/FeatureHome && xcodebuild -scheme FeatureHome -sdk iphonesimulator build > /dev/null 2>&1) || { echo "❌ FeatureHome build failed"; exit 3; }
+(cd Modules/CoreKit && xcodebuild -scheme CoreKit -workspace CoreKit.xcworkspace -sdk iphonesimulator build > /dev/null 2>&1) || { echo "❌ CoreKit build failed"; exit 3; }
+(cd Modules/FeatureHome && xcodebuild -scheme FeatureHome -workspace FeatureHome.xcworkspace -sdk iphonesimulator build > /dev/null 2>&1) || { echo "❌ FeatureHome build failed"; exit 3; }
 echo "✅ Layer 3 passed"
 
 # Layer 4: Test
 echo ""
 echo "[Layer 4] Testing..."
-(cd Modules/CoreKit && xcodebuild test -scheme CoreKit -destination 'platform=iOS Simulator,id=2A167566-5FDF-4D04-ABD1-3E341C6F2FCF' > /dev/null 2>&1) || { echo "❌ CoreKit test failed"; exit 4; }
-(cd Modules/FeatureHome && xcodebuild test -scheme FeatureHome -destination 'platform=iOS Simulator,id=2A167566-5FDF-4D04-ABD1-3E341C6F2FCF' > /dev/null 2>&1) || { echo "❌ FeatureHome test failed"; exit 4; }
+(cd Modules/CoreKit && xcodebuild test -scheme CoreKit -workspace CoreKit.xcworkspace -destination 'platform=iOS Simulator,name=iPhone 14 Pro,OS=16.0' > /dev/null 2>&1) || { echo "❌ CoreKit test failed"; exit 4; }
+(cd Modules/FeatureHome && xcodebuild test -scheme FeatureHome -workspace FeatureHome.xcworkspace -destination 'platform=iOS Simulator,name=iPhone 14 Pro,OS=16.0' > /dev/null 2>&1) || { echo "❌ FeatureHome test failed"; exit 4; }
 echo "✅ Layer 4 passed"
 
 # Layer 5: Dependency Direction Check
