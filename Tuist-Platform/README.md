@@ -191,6 +191,73 @@ xcodebuild -project MyModule.xcodeproj -target MyModuleExample \
 
 **사용 예시**: [Modules/CoreKit/](Modules/CoreKit/)
 
+### TestSupport 공유 모듈 (M5)
+
+테스트 코드에서 공통으로 사용하는 Mock 객체와 Helper 함수를 제공하는 공유 모듈입니다.
+
+**위치**: `Modules/Shared/TestSupport`
+
+**제공 기능**:
+- `TestHelper`: 테스트용 유틸리티 함수
+  - `randomString(length:)`: 랜덤 문자열 생성
+  - `wait(seconds:)`: 비동기 테스트용 대기 함수
+- `MockCoreComponent`: 테스트용 Mock 객체 예시
+
+**사용 방법**:
+
+Tests 타겟에서 TestSupport를 import하여 사용합니다.
+
+```swift
+import XCTest
+@testable import CoreKit
+import TestSupport
+
+final class CoreKitTests: XCTestCase {
+    func testWithMock() {
+        let mock = MockCoreComponent()
+        let result = mock.performAction(input: "test")
+
+        XCTAssertEqual(mock.callCount, 1)
+        XCTAssertEqual(result, "Mock: test")
+    }
+
+    func testRandomString() {
+        let str = TestHelper.randomString(length: 10)
+        XCTAssertEqual(str.count, 10)
+    }
+}
+```
+
+**Project.swift 설정**:
+
+ModuleFactory를 사용하지 않고 직접 Project를 정의할 때 Tests 타겟에 TestSupport를 추가합니다.
+
+```swift
+import ProjectDescription
+
+let project = Project(
+    name: "CoreKit",
+    targets: [
+        .target(
+            name: "CoreKit",
+            // ... main target config
+        ),
+        .target(
+            name: "CoreKitTests",
+            product: .unitTests,
+            dependencies: [
+                .target(name: "CoreKit"),
+                .project(target: "TestSupport", path: .relativeToRoot("Modules/Shared/TestSupport"))
+            ]
+        )
+    ]
+)
+```
+
+**주의사항**:
+- TestSupport는 **Tests 타겟에서만** 사용해야 합니다
+- Production 코드(`Sources`)에서는 절대 import하지 마세요
+
 ---
 
 ## 제약사항
