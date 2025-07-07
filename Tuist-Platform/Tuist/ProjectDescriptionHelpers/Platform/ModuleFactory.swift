@@ -10,6 +10,7 @@ public enum ModuleFactory {
     ///   - deploymentTarget: 배포 타겟 (기본값: .iOS16)
     ///   - hasTests: Tests 타겟 포함 여부 (기본값: false)
     ///   - hasExample: Example 타겟 포함 여부 (기본값: false)
+    ///   - overrides: 오버라이드할 Build Settings (화이트리스트만 허용)
     /// - Returns: Project
     public static func makeCore(
         name: String,
@@ -17,10 +18,14 @@ public enum ModuleFactory {
         productType: ModuleProductType = .staticFramework,
         deploymentTarget: ModuleDeploymentTarget = .iOS16,
         hasTests: Bool = false,
-        hasExample: Bool = false
+        hasExample: Bool = false,
+        overrides: [OverridableSettings: SettingValue] = [:]
     ) -> Project {
         var targets: [Target] = []
-        
+
+        // Build Settings 적용
+        let settings = overrides.isEmpty ? nil : OverridableSettings.toTuistSettings(overrides)
+
         // 주 타겟
         let mainTarget = Target.target(
             name: name,
@@ -30,7 +35,8 @@ public enum ModuleFactory {
             deploymentTargets: deploymentTarget.toTuist,
             infoPlist: .default,
             sources: ["Sources/**"],
-            dependencies: dependencies.map { convertCoreDependency($0) }
+            dependencies: dependencies.map { convertCoreDependency($0) },
+            settings: settings
         )
         targets.append(mainTarget)
         
@@ -73,6 +79,7 @@ public enum ModuleFactory {
     ///   - deploymentTarget: 배포 타겟 (기본값: .iOS16)
     ///   - hasTests: Tests 타겟 포함 여부 (기본값: false)
     ///   - hasExample: Example 타겟 포함 여부 (기본값: false)
+    ///   - overrides: 오버라이드할 Build Settings (화이트리스트만 허용)
     /// - Returns: Project
     public static func makeFeature(
         name: String,
@@ -80,10 +87,14 @@ public enum ModuleFactory {
         productType: ModuleProductType = .staticFramework,
         deploymentTarget: ModuleDeploymentTarget = .iOS16,
         hasTests: Bool = false,
-        hasExample: Bool = false
+        hasExample: Bool = false,
+        overrides: [OverridableSettings: SettingValue] = [:]
     ) -> Project {
         var targets: [Target] = []
-        
+
+        // Build Settings 적용
+        let settings = overrides.isEmpty ? nil : OverridableSettings.toTuistSettings(overrides)
+
         let mainTarget = Target.target(
             name: name,
             destinations: [.iPhone, .iPad],
@@ -92,7 +103,8 @@ public enum ModuleFactory {
             deploymentTargets: deploymentTarget.toTuist,
             infoPlist: .default,
             sources: ["Sources/**"],
-            dependencies: dependencies.map { convertFeatureDependency($0) }
+            dependencies: dependencies.map { convertFeatureDependency($0) },
+            settings: settings
         )
         targets.append(mainTarget)
         
