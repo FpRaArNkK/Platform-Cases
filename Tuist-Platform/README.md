@@ -191,6 +191,45 @@ xcodebuild -project MyModule.xcodeproj -target MyModuleExample \
 
 **사용 예시**: [Modules/CoreKit/](Modules/CoreKit/)
 
+### Build Settings 오버라이드 (M6)
+
+팀 정책으로 허용된 Build Settings만 오버라이드할 수 있습니다.
+
+**허용된 설정 (화이트리스트)**:
+- `enableUserScriptSandboxing`: Tuist 기본 이슈 대응용
+- `strictConcurrency`: Swift 6 Concurrency 대비
+- `preprocessorMacros`: Debug/Release 분기용 매크로
+
+**사용 예시**:
+
+```swift
+ModuleFactory.makeCore(
+    name: "MyCore",
+    overrides: [
+        .strictConcurrency: "complete"
+    ]
+)
+```
+
+**여러 설정 동시 적용**:
+
+```swift
+ModuleFactory.makeFeature(
+    name: "MyFeature",
+    dependencies: [.core("CoreKit")],
+    overrides: [
+        .strictConcurrency: "complete",
+        .preprocessorMacros: "DEBUG=1"
+    ]
+)
+```
+
+**제약사항**:
+- 화이트리스트에 없는 설정은 **컴파일 타임에 차단**됩니다
+- 새로운 설정이 필요한 경우 `Platform/BuildSettings.swift`를 수정해야 합니다
+
+**참조**: [Decision Record 005 - Build Settings 화이트리스트](../../Docs/Tuist/Decisions/005-build-settings-whitelist.md)
+
 ### TestSupport 공유 모듈 (M5)
 
 테스트 코드에서 공통으로 사용하는 Mock 객체와 Helper 함수를 제공하는 공유 모듈입니다.
