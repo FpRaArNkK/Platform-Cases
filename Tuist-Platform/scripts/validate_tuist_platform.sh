@@ -45,6 +45,13 @@ if grep -q "case feature" Tuist/ProjectDescriptionHelpers/Platform/Dependency.sw
 fi
 echo "✅ Layer 5 passed"
 
+# Layer 6: Cycle Check
+echo ""
+echo "[Layer 6] Checking cyclic dependencies..."
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+"$SCRIPT_DIR/check_cycles.sh" || { echo "❌ Cycle check failed"; exit 6; }
+echo "✅ Layer 6 passed"
+
 echo ""
 echo "=========================================="
 echo "✅ All Layers Passed!"
