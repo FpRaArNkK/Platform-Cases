@@ -297,6 +297,43 @@ let project = Project(
 - TestSupport는 **Tests 타겟에서만** 사용해야 합니다
 - Production 코드(`Sources`)에서는 절대 import하지 마세요
 
+### 순환 의존성 검증 (M7)
+
+모듈 간 순환 의존성(Cycle)을 자동으로 검출하는 스크립트가 포함되어 있습니다.
+
+**검증 스크립트 실행**:
+```bash
+./scripts/check_cycles.sh
+```
+
+**통합 검증** (빌드 + 테스트 + 순환 의존성 체크):
+```bash
+./scripts/validate_tuist_platform.sh
+```
+
+**동작 방식**:
+- `Team/Dependencies.swift`를 파싱하여 모듈 간 의존성 관계 추출
+- `tsort` 유틸리티를 이용한 위상 정렬(Topological Sort)
+- 순환 의존성 발견 시 에러 출력 및 종료 (Exit Code 1)
+
+**예시 출력**:
+```
+✅ No cyclic dependencies detected.
+```
+
+또는 순환이 있는 경우:
+```
+❌ Cyclic dependency detected!
+tsort output:
+  tsort: cycle in data
+  tsort: CoreKit
+  tsort: CoreNetwork
+```
+
+**주의사항**:
+- 주석 처리된 의존성(`//`)은 검사 대상에서 제외됩니다
+- 의존성 정의 포맷 변경 시 스크립트 수정 필요
+
 ---
 
 ## 제약사항
