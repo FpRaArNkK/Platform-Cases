@@ -334,6 +334,74 @@ tsort output:
 - 주석 처리된 의존성(`//`)은 검사 대상에서 제외됩니다
 - 의존성 정의 포맷 변경 시 스크립트 수정 필요
 
+### Info.plist Factory (M8)
+
+모든 모듈에 공통으로 적용될 Info.plist 설정을 한 곳에서 관리할 수 있습니다.
+
+**공통 설정 위치**: `Tuist/ProjectDescriptionHelpers/Team/Settings.swift`
+
+```swift
+public enum BaseSettings {
+    public static let baseInfoPlist: [String: Plist.Value] = [
+        "CFBundleDevelopmentRegion": "ko_KR",
+        "UISupportedInterfaceOrientations": [
+            "UIInterfaceOrientationPortrait"
+        ]
+    ]
+}
+```
+
+**자동 병합**:
+
+`ModuleFactory`를 사용하면 `baseInfoPlist` 설정이 자동으로 적용됩니다.
+
+```swift
+ModuleFactory.makeCore(
+    name: "MyCore"
+    // baseInfoPlist가 자동으로 병합됨
+)
+```
+
+**커스텀 설정 추가**:
+
+모듈별로 추가 Info.plist 설정이 필요한 경우 `infoPlist` 파라미터로 전달합니다.
+
+```swift
+ModuleFactory.makeFeature(
+    name: "MyFeature",
+    dependencies: [.core("CoreKit")],
+    infoPlist: [
+        "NSCameraUsageDescription": "카메라 권한이 필요합니다",
+        "NSPhotoLibraryUsageDescription": "사진 라이브러리 접근이 필요합니다"
+    ]
+)
+```
+
+**병합 규칙**:
+- Base + Custom 병합 (Dictionary.merging 사용)
+- 충돌 시 **Custom이 우선**
+- 최종 결과: `.extendingDefault(with: merged)`
+
+**예시 (충돌 시)**:
+
+```swift
+// Base
+BaseSettings.baseInfoPlist = [
+    "CFBundleDevelopmentRegion": "ko_KR"
+]
+
+// Custom
+infoPlist: [
+    "CFBundleDevelopmentRegion": "en_US"  // 덮어쓰기
+]
+
+// 결과: "en_US" (Custom 우선)
+```
+
+**주의사항**:
+- `BaseSettings.baseInfoPlist` 수정 시 모든 모듈에 영향
+- 권한 설명(`NSCameraUsageDescription` 등)은 모듈별로 커스터마이징 권장
+
 ---
 
 ## 제약사항
