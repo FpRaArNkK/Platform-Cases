@@ -11,6 +11,7 @@ public enum ModuleFactory {
     ///   - hasTests: Tests 타겟 포함 여부 (기본값: false)
     ///   - hasExample: Example 타겟 포함 여부 (기본값: false)
     ///   - overrides: 오버라이드할 Build Settings (화이트리스트만 허용)
+    ///   - infoPlist: 커스텀 Info.plist 설정 (baseInfoPlist와 병합됨)
     /// - Returns: Project
     public static func makeCore(
         name: String,
@@ -19,12 +20,17 @@ public enum ModuleFactory {
         deploymentTarget: ModuleDeploymentTarget = .iOS16,
         hasTests: Bool = false,
         hasExample: Bool = false,
-        overrides: [OverridableSettings: SettingValue] = [:]
+        overrides: [OverridableSettings: SettingValue] = [:],
+        infoPlist: [String: Plist.Value]? = nil
     ) -> Project {
         var targets: [Target] = []
 
         // Build Settings 적용
         let settings = overrides.isEmpty ? nil : OverridableSettings.toTuistSettings(overrides)
+
+        // Info.plist 병합 (Base + Custom, Custom이 우선)
+        let mergedInfoPlist = BaseSettings.baseInfoPlist.merging(infoPlist ?? [:]) { (_, new) in new }
+        let finalInfoPlist: InfoPlist = .extendingDefault(with: mergedInfoPlist)
 
         // 주 타겟
         let mainTarget = Target.target(
@@ -33,7 +39,7 @@ public enum ModuleFactory {
             product: productType.toTuist,
             bundleId: "io.tuistplatform.core.\(name.lowercased())",
             deploymentTargets: deploymentTarget.toTuist,
-            infoPlist: .default,
+            infoPlist: finalInfoPlist,
             sources: ["Sources/**"],
             dependencies: dependencies.map { convertCoreDependency($0) },
             settings: settings
@@ -80,6 +86,7 @@ public enum ModuleFactory {
     ///   - hasTests: Tests 타겟 포함 여부 (기본값: false)
     ///   - hasExample: Example 타겟 포함 여부 (기본값: false)
     ///   - overrides: 오버라이드할 Build Settings (화이트리스트만 허용)
+    ///   - infoPlist: 커스텀 Info.plist 설정 (baseInfoPlist와 병합됨)
     /// - Returns: Project
     public static func makeFeature(
         name: String,
@@ -88,12 +95,17 @@ public enum ModuleFactory {
         deploymentTarget: ModuleDeploymentTarget = .iOS16,
         hasTests: Bool = false,
         hasExample: Bool = false,
-        overrides: [OverridableSettings: SettingValue] = [:]
+        overrides: [OverridableSettings: SettingValue] = [:],
+        infoPlist: [String: Plist.Value]? = nil
     ) -> Project {
         var targets: [Target] = []
 
         // Build Settings 적용
         let settings = overrides.isEmpty ? nil : OverridableSettings.toTuistSettings(overrides)
+
+        // Info.plist 병합 (Base + Custom, Custom이 우선)
+        let mergedInfoPlist = BaseSettings.baseInfoPlist.merging(infoPlist ?? [:]) { (_, new) in new }
+        let finalInfoPlist: InfoPlist = .extendingDefault(with: mergedInfoPlist)
 
         let mainTarget = Target.target(
             name: name,
@@ -101,7 +113,7 @@ public enum ModuleFactory {
             product: productType.toTuist,
             bundleId: "io.tuistplatform.feature.\(name.lowercased())",
             deploymentTargets: deploymentTarget.toTuist,
-            infoPlist: .default,
+            infoPlist: finalInfoPlist,
             sources: ["Sources/**"],
             dependencies: dependencies.map { convertFeatureDependency($0) },
             settings: settings
