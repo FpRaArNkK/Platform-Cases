@@ -73,10 +73,12 @@ public enum ModuleFactory {
 
         return Project(
             name: name,
-            targets: targets
+            options: .options(automaticSchemesOptions: .disabled),
+            targets: targets,
+            schemes: [makeScheme(name: name, hasTests: hasTests, hasExample: hasExample)]
         )
     }
-    
+
     /// Feature 모듈 생성
     /// - Parameters:
     ///   - name: 모듈 이름 (예: "FeatureHome")
@@ -146,11 +148,35 @@ public enum ModuleFactory {
 
         return Project(
             name: name,
-            targets: targets
+            options: .options(automaticSchemesOptions: .disabled),
+            targets: targets,
+            schemes: [makeScheme(name: name, hasTests: hasTests, hasExample: hasExample)]
         )
     }
-    
+
     // MARK: - Private Helpers
+
+    /// Scheme 생성 헬퍼
+    /// - Parameters:
+    ///   - name: 모듈 이름
+    ///   - hasTests: Tests 타겟 포함 여부
+    ///   - hasExample: Example 타겟 포함 여부
+    /// - Returns: Scheme
+    private static func makeScheme(
+        name: String,
+        hasTests: Bool,
+        hasExample: Bool
+    ) -> Scheme {
+        return Scheme.scheme(
+            name: name,
+            shared: true,
+            buildAction: .buildAction(targets: [.init(stringLiteral: name)]),
+            testAction: hasTests ? .targets([.init(stringLiteral: "\(name)Tests")]) : nil,
+            runAction: hasExample
+                ? .runAction(executable: .init(stringLiteral: "\(name)Example"))
+                : .runAction(executable: .init(stringLiteral: name))
+        )
+    }
 
     private static func makeExampleTarget(
         name: String,
@@ -188,4 +214,3 @@ public enum ModuleFactory {
         }
     }
 }
-
