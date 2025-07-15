@@ -402,6 +402,32 @@ infoPlist: [
 - `BaseSettings.baseInfoPlist` 수정 시 모든 모듈에 영향
 - 권한 설명(`NSCameraUsageDescription` 등)은 모듈별로 커스터마이징 권장
 
+### Scheme Factory (M9)
+
+모듈별 Scheme을 **명시적으로 생성**해 Test/Run 구성을 표준화합니다.
+
+**동작 요약**:
+- `Project`에 `options: .options(automaticSchemesOptions: .disabled)` 적용
+- `schemes: [Scheme]`를 주입하여 자동 생성 스킴 제거
+- 이름 규칙: `[Name]`, Example은 `[Name]Example`
+
+**Action 규칙**:
+- `hasTests: true`면 Test Action에 `[Name]Tests` 추가
+- `hasExample: true`면 Run Action은 `[Name]Example` 실행
+- `hasExample: false`면 Run Action은 `[Name]`를 가리킴
+
+**사용 예시**:
+```swift
+ModuleFactory.makeFeature(
+    name: "FeatureHome",
+    hasTests: true,
+    hasExample: false
+)
+```
+
+**스킴 정리**:
+- 기존 스킴이 남아 보이면 `mise exec -- tuist clean` 후 재생성
+
 ---
 
 ## 제약사항
@@ -419,4 +445,3 @@ Core → Feature  ❌ 금지 (컴파일 에러)
 - `FeatureDependency`에는 `.feature()` case가 없음
 - Feature 모듈은 다른 Feature에 의존할 수 없음
 - 의존성 방향 위반은 컴파일 타임에 방지됨
-
