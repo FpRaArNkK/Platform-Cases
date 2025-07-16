@@ -1,0 +1,22 @@
+import ProjectDescription
+import ProjectDescriptionHelpers
+
+{% if module_type == "core" -%}
+let project = ModuleFactory.makeCore(
+    name: "{{ name }}",
+    dependencies: Dependencies.{% if dependency_key %}{{ dependency_key }}{% else %}{{ name }}{% endif %},
+    hasTests: {{ hasTests }},
+    hasExample: {{ hasExample }}
+)
+{%- else %}
+{%- if module_type == "feature" %}
+let project = ModuleFactory.makeFeature(
+    name: "{{ name }}",
+    dependencies: Dependencies.{% if dependency_key %}{{ dependency_key }}{% else %}{{ name }}{% endif %},
+    hasTests: {{ hasTests }},
+    hasExample: {{ hasExample }}
+)
+{%- else %}
+fatalError("module_type must be core or feature")
+{%- endif %}
+{%- endif %}
