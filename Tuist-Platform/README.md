@@ -428,6 +428,31 @@ ModuleFactory.makeFeature(
 **스킴 정리**:
 - 기존 스킴이 남아 보이면 `mise exec -- tuist clean` 후 재생성
 
+### CLI Scaffold (M10)
+
+`tuist scaffold`로 Core/Feature 모듈을 빠르게 생성합니다.
+
+**사용 예시**:
+```bash
+mise exec -- tuist scaffold module --name CoreFoo --module_type core --has-tests true --has-example false
+mise exec -- tuist scaffold module --name FeatureBar --module_type feature --has-tests true --has-example true
+```
+
+**파라미터**:
+- `name`: 모듈 이름 (예: `CoreFoo`)
+- `module_type`: `core` 또는 `feature`
+- `hasTests`: 테스트 타겟 생성 여부
+- `hasExample`: Example 앱 타겟 생성 여부
+- `dependency_key`: `Dependencies` 확장에 사용할 키 (기본값: `name`)
+
+**생성 결과**:
+- `Modules/{Name}/` 디렉토리와 기본 파일 생성
+- `Tuist/ProjectDescriptionHelpers/Team/Dependencies+{Name}.swift` 자동 생성
+
+**주의사항**:
+- `Dependencies.swift`는 직접 수정하지 않고 확장 파일을 사용합니다
+- `hasTests/hasExample`이 false여도 디렉토리는 생성되며, 타겟만 비활성화됩니다
+
 ---
 
 ## 제약사항
