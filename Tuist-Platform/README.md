@@ -443,7 +443,6 @@ mise exec -- tuist scaffold module --name FeatureBar --module_type feature --has
 - `module_type`: `core` 또는 `feature`
 - `hasTests`: 테스트 타겟 생성 여부
 - `hasExample`: Example 앱 타겟 생성 여부
-- `dependency_key`: `Dependencies` 확장에 사용할 키 (기본값: `name`)
 
 **생성 결과**:
 - `Modules/{Name}/` 디렉토리와 기본 파일 생성
