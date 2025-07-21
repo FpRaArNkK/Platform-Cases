@@ -4,8 +4,22 @@ set -e
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_ROOT"
 
+# mise 설치 확인
+if ! command -v mise &> /dev/null; then
+    echo "❌ Error: mise is not installed"
+    echo ""
+    echo "This project requires mise for Tuist version management."
+    echo "Install mise: https://mise.jdx.dev/getting-started.html"
+    echo ""
+    echo "Required Tuist version: 4.52.2 (defined in .mise.toml)"
+    exit 1
+fi
+
+# Tuist 버전 출력
+TUIST_VERSION=$(mise exec -- tuist version 2>/dev/null || echo "unknown")
 echo "=== Tuist Platform Validation Script ==="
 echo "Project Root: $PROJECT_ROOT"
+echo "Tuist version: $TUIST_VERSION (via mise)"
 echo ""
 
 # Layer 1: File Existence
@@ -18,8 +32,8 @@ echo "✅ Layer 1 passed"
 # Layer 2: Tuist Generate
 echo ""
 echo "[Layer 2] Running tuist generate..."
-(cd Modules/CoreKit && tuist generate > /dev/null) || { echo "❌ CoreKit generate failed"; exit 2; }
-(cd Modules/FeatureHome && tuist generate > /dev/null) || { echo "❌ FeatureHome generate failed"; exit 2; }
+(cd Modules/CoreKit && mise exec -- tuist generate > /dev/null) || { echo "❌ CoreKit generate failed"; exit 2; }
+(cd Modules/FeatureHome && mise exec -- tuist generate > /dev/null) || { echo "❌ FeatureHome generate failed"; exit 2; }
 echo "✅ Layer 2 passed"
 
 # Layer 3: Build
