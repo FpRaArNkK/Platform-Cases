@@ -18,9 +18,25 @@ Tuist/
     └── Team/        ← 팀 커스터마이징
 ```
 
-## Requirements
+## Prerequisites
 
-- Tuist 4.52.2
+### mise (필수)
+이 프로젝트는 Tuist 버전 관리를 위해 mise를 사용합니다.
+
+**설치**:
+```bash
+curl https://mise.run | sh
+```
+
+**Tuist 버전**: 4.52.2 (`.mise.toml`에서 자동 관리)
+
+**검증**:
+```bash
+mise exec -- tuist version
+# 출력: 4.52.2
+```
+
+### 요구사항
 - iOS 16.0+
 
 ---
