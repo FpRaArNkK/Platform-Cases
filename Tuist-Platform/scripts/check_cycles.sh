@@ -10,7 +10,8 @@
 set -eo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DEPS_FILE="${SCRIPT_DIR}/../Tuist/ProjectDescriptionHelpers/Team/Dependencies.swift"
+TEAM_DIR="${SCRIPT_DIR}/../Tuist/ProjectDescriptionHelpers/Team"
+DEPS_FILE="${TEAM_DIR}/Dependencies.swift"
 
 # 색상 정의
 RED='\033[0;31m'
@@ -30,11 +31,35 @@ if [ ! -f "$DEPS_FILE" ]; then
     exit 1
 fi
 
+# Dependencies+*.swift 목록 수집 (없으면 빈 배열)
+shopt -s nullglob
+EXT_FILES=("$TEAM_DIR"/Dependencies+*.swift)
+shopt -u nullglob
+
+# dependency_key 정책 검사 (파일명 == public static let key)
+for file in "${EXT_FILES[@]}"; do
+    expected_key="$(basename "$file")"
+    expected_key="${expected_key#Dependencies+}"
+    expected_key="${expected_key%.swift}"
+    actual_key="$(sed -n 's/.*public static let[[:space:]]\([a-zA-Z0-9_]*\).*/\1/p' "$file" | head -n 1)"
+    if [ -z "$actual_key" ]; then
+        echo -e "${RED}❌ Error: dependency key not found in $file${NC}"
+        exit 1
+    fi
+    if [ "$actual_key" != "$expected_key" ]; then
+        echo -e "${RED}❌ Error: dependency_key policy violation${NC}"
+        echo "   File: $file"
+        echo "   Expected Key: $expected_key"
+        echo "   Actual Key:   $actual_key"
+        exit 1
+    fi
+done
+
 # 임시 파일 생성
 TEMP_EDGES=$(mktemp)
 trap "rm -f $TEMP_EDGES" EXIT
 
-# Dependencies.swift 파싱
+# Dependencies.swift + Dependencies+*.swift 파싱
 # 형식: public static let {모듈명}: [Dependency] = [ .core("의존모듈") ]
 # 출력: "모듈명 의존모듈명" (tsort 입력 형식)
 
@@ -48,30 +73,38 @@ to_pascal_case() {
 # 현재 처리 중인 모듈 이름
 current_module=""
 
-# 각 라인 처리
-while IFS= read -r line; do
-    # 모듈 정의 라인: public static let {모듈명}:
-    if echo "$line" | grep -q "public static let"; then
-        module_name=$(echo "$line" | sed -n 's/.*public static let \([a-zA-Z0-9_]*\):.*/\1/p')
-        if [ -n "$module_name" ]; then
-            current_module=$(to_pascal_case "$module_name")
+# 각 파일의 라인 처리
+FILES=("$DEPS_FILE" "${EXT_FILES[@]}")
+for file in "${FILES[@]}"; do
+    current_module=""
+    while IFS= read -r line; do
+        # 모듈 정의 라인: public static let {모듈명}:
+        if echo "$line" | grep -q "public static let"; then
+            module_name=$(echo "$line" | sed -n 's/.*public static let \([a-zA-Z0-9_]*\):.*/\1/p')
+            if [ -n "$module_name" ]; then
+                current_module=$(to_pascal_case "$module_name")
+            fi
         fi
-    fi
 
-    # 의존성 라인: .core("의존모듈") (주석 제외)
-    if echo "$line" | grep -q '\.core(' && [ -n "$current_module" ]; then
-        # 주석 라인인지 확인
-        if echo "$line" | grep -q '^\s*//'; then
-            continue
+        # 의존성 라인: .core("의존모듈") 또는 .core(name: "의존모듈", path: ...)
+        if echo "$line" | grep -q '\.core(' && [ -n "$current_module" ]; then
+            # 주석 라인인지 확인
+            if echo "$line" | grep -q '^\s*//'; then
+                continue
+            fi
+            # .core(name: "ModuleName", path: ...) 패턴 우선
+            dep_module=$(echo "$line" | sed -n 's/.*\.core(name:[[:space:]]*"\([^"]*\)".*/\1/p')
+            if [ -z "$dep_module" ]; then
+                # .core("ModuleName") 패턴
+                dep_module=$(echo "$line" | sed -n 's/.*\.core("\([^"]*\)").*/\1/p')
+            fi
+            if [ -n "$dep_module" ]; then
+                # tsort 입력 형식: "의존하는모듈 의존되는모듈"
+                echo "$current_module $dep_module" >> "$TEMP_EDGES"
+            fi
         fi
-        # .core("ModuleName") 패턴에서 ModuleName 추출
-        dep_module=$(echo "$line" | sed -n 's/.*\.core("\([^"]*\)").*/\1/p')
-        if [ -n "$dep_module" ]; then
-            # tsort 입력 형식: "의존하는모듈 의존되는모듈"
-            echo "$current_module $dep_module" >> "$TEMP_EDGES"
-        fi
-    fi
-done < "$DEPS_FILE"
+    done < "$file"
+done
 
 # 의존성이 없는 경우
 if [ ! -s "$TEMP_EDGES" ]; then
