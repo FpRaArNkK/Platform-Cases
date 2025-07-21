@@ -4,7 +4,6 @@ let nameAttribute: Template.Attribute = .required("name")
 let moduleTypeAttribute: Template.Attribute = .required("module_type")
 let hasTestsAttribute: Template.Attribute = .optional("hasTests", default: .boolean(true))
 let hasExampleAttribute: Template.Attribute = .optional("hasExample", default: .boolean(false))
-let dependencyKeyAttribute: Template.Attribute = .optional("dependency_key", default: "")
 
 let modulePath = "Modules/\(nameAttribute)"
 let teamPath = "Tuist/ProjectDescriptionHelpers/Team"
@@ -15,8 +14,7 @@ let template = Template(
         nameAttribute,
         moduleTypeAttribute,
         hasTestsAttribute,
-        hasExampleAttribute,
-        dependencyKeyAttribute
+        hasExampleAttribute
     ],
     items: [
         .file(

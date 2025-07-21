@@ -4,7 +4,7 @@ import ProjectDescriptionHelpers
 {% if module_type == "core" -%}
 let project = ModuleFactory.makeCore(
     name: "{{ name }}",
-    dependencies: Dependencies.{% if dependency_key %}{{ dependency_key }}{% else %}{{ name }}{% endif %},
+    dependencies: Dependencies.{{ name }},
     hasTests: {{ hasTests }},
     hasExample: {{ hasExample }}
 )
@@ -12,7 +12,7 @@ let project = ModuleFactory.makeCore(
 {%- if module_type == "feature" %}
 let project = ModuleFactory.makeFeature(
     name: "{{ name }}",
-    dependencies: Dependencies.{% if dependency_key %}{{ dependency_key }}{% else %}{{ name }}{% endif %},
+    dependencies: Dependencies.{{ name }},
     hasTests: {{ hasTests }},
     hasExample: {{ hasExample }}
 )

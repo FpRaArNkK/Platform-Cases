@@ -2,12 +2,12 @@ import ProjectDescription
 
 {% if module_type == "core" %}
 extension Dependencies {
-    public static let{% if dependency_key %} {{ dependency_key }}{% else %} {{ name }}{% endif %}: [CoreDependency] = []
+    public static let {{ name }}: [CoreDependency] = []
 }
 {% else %}
 {% if module_type == "feature" %}
 extension Dependencies {
-    public static let{% if dependency_key %} {{ dependency_key }}{% else %} {{ name }}{% endif %}: [FeatureDependency] = []
+    public static let {{ name }}: [FeatureDependency] = []
 }
 {% else %}
 #error("module_type must be core or feature")
