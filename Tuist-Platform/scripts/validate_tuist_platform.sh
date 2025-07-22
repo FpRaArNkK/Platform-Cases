@@ -66,6 +66,36 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 "$SCRIPT_DIR/check_cycles.sh" || { echo "❌ Cycle check failed"; exit 6; }
 echo "✅ Layer 6 passed"
 
+# Layer 7: Scaffold Smoke Test
+echo ""
+echo "[Layer 7] Scaffold smoke test..."
+SMOKE_MODULE="SmokeTest$(date +%s)"
+
+# cleanup 함수 정의
+cleanup_smoke() {
+    if [ -d "Modules/$SMOKE_MODULE" ]; then
+        rm -rf "Modules/$SMOKE_MODULE" 2>/dev/null || true
+    fi
+    if [ -f "Tuist/ProjectDescriptionHelpers/Team/Dependencies+${SMOKE_MODULE}.swift" ]; then
+        rm -f "Tuist/ProjectDescriptionHelpers/Team/Dependencies+${SMOKE_MODULE}.swift" 2>/dev/null || true
+    fi
+}
+
+# trap 설정 (EXIT 시 cleanup 실행)
+trap cleanup_smoke EXIT
+
+# Scaffold
+mise exec -- tuist scaffold module --name "$SMOKE_MODULE" --module_type core > /dev/null 2>&1 || { echo "❌ Scaffold failed"; exit 7; }
+
+# Generate
+(cd "Modules/$SMOKE_MODULE" && mise exec -- tuist generate > /dev/null 2>&1) || { echo "❌ Generate failed"; exit 7; }
+
+# cleanup 명시적 실행
+cleanup_smoke
+trap - EXIT  # trap 해제
+
+echo "✅ Layer 7 passed"
+
 echo ""
 echo "=========================================="
 echo "✅ All Layers Passed!"
