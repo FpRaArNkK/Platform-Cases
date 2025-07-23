@@ -96,6 +96,41 @@ trap - EXIT  # trap 해제
 
 echo "✅ Layer 7 passed"
 
+# Layer 8: Policy Enforcement (Factory + Prefix)
+echo ""
+echo "[Layer 8] Policy enforcement (Factory + Prefix)..."
+
+for f in Modules/*/Project.swift Modules/*/*/Project.swift; do
+    [ -f "$f" ] || continue
+
+    # 예외: Shared/, SmokeTest
+    [[ "$f" == Modules/Shared/* ]] && continue
+    [[ "$f" == *SmokeTest* ]] && continue
+
+    dir_name=$(basename "$(dirname "$f")")
+
+    # Factory 우회 검사
+    if grep -q "= Project(" "$f" && ! grep -q "ModuleFactory\." "$f"; then
+        echo "❌ Factory bypass detected: $f"
+        echo "   All modules must use ModuleFactory.makeCore() or ModuleFactory.makeFeature()"
+        exit 8
+    fi
+
+    # Prefix 검사 (makeCore)
+    if grep -q "makeCore(" "$f" && [[ ! "$dir_name" =~ ^Core ]]; then
+        echo "❌ Prefix violation: $dir_name uses makeCore but name doesn't start with 'Core'"
+        exit 8
+    fi
+
+    # Prefix 검사 (makeFeature)
+    if grep -q "makeFeature(" "$f" && [[ ! "$dir_name" =~ ^Feature ]]; then
+        echo "❌ Prefix violation: $dir_name uses makeFeature but name doesn't start with 'Feature'"
+        exit 8
+    fi
+done
+
+echo "✅ Layer 8 passed"
+
 echo ""
 echo "=========================================="
 echo "✅ All Layers Passed!"
