@@ -131,6 +131,26 @@ done
 
 echo "✅ Layer 8 passed"
 
+# Layer 9: Dependency Target Validation (.core prefix)
+echo ""
+echo "[Layer 9] Dependency target validation..."
+
+for dep_file in Tuist/ProjectDescriptionHelpers/Team/Dependencies*.swift; do
+    [ -f "$dep_file" ] || continue
+
+    # 주석 제외 후 .core("...") 인자 추출
+    grep -v '^\s*//' "$dep_file" | grep -oE '\.core\("[^"]+"\)' | while read -r match; do
+        module_name=$(echo "$match" | sed 's/\.core("\(.*\)")/\1/')
+        if [[ ! "$module_name" =~ ^Core ]]; then
+            echo "❌ Invalid .core() target: \"$module_name\" in $dep_file"
+            echo "   .core() must reference a Core-prefixed module"
+            exit 9
+        fi
+    done || exit $?
+done
+
+echo "✅ Layer 9 passed"
+
 echo ""
 echo "=========================================="
 echo "✅ All Layers Passed!"
