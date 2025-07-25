@@ -198,6 +198,8 @@ public enum ModuleFactory {
 
     private static func convertCoreDependency(_ dep: CoreDependency) -> TargetDependency {
         switch dep {
+        case .coreAtPath(name: let name, path: let path):
+            return .project(target: name, path: .relativeToRoot("\(path)/\(name)"))
         case .core(let name):
             return .project(target: name, path: .relativeToRoot("Modules/\(name)"))
         case .external(let name):
@@ -207,6 +209,8 @@ public enum ModuleFactory {
     
     private static func convertFeatureDependency(_ dep: FeatureDependency) -> TargetDependency {
         switch dep {
+        case .coreAtPath(name: let name, path: let path):
+            return .project(target: name, path: .relativeToRoot("\(path)/\(name)"))
         case .core(let name):
             return .project(target: name, path: .relativeToRoot("Modules/\(name)"))
         case .external(let name):
