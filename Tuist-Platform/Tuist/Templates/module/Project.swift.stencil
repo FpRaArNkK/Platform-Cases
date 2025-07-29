@@ -5,16 +5,24 @@ import ProjectDescriptionHelpers
 let project = ModuleFactory.makeCore(
     name: "{{ name }}",
     dependencies: Dependencies.{{ name }},
+{% if hasResources %}
+    productType: .framework,
+{% endif %}
     hasTests: {{ hasTests }},
-    hasExample: {{ hasExample }}
+    hasExample: {{ hasExample }}{% if hasResources %},
+    resources: ["Resources/**"]{% endif %}
 )
 {%- else %}
 {%- if module_type == "feature" %}
 let project = ModuleFactory.makeFeature(
     name: "{{ name }}",
     dependencies: Dependencies.{{ name }},
+{% if hasResources %}
+    productType: .framework,
+{% endif %}
     hasTests: {{ hasTests }},
-    hasExample: {{ hasExample }}
+    hasExample: {{ hasExample }}{% if hasResources %},
+    resources: ["Resources/**"]{% endif %}
 )
 {%- else %}
 fatalError("module_type must be core or feature")

@@ -4,6 +4,7 @@ let nameAttribute: Template.Attribute = .required("name")
 let moduleTypeAttribute: Template.Attribute = .required("module_type")
 let hasTestsAttribute: Template.Attribute = .optional("hasTests", default: .boolean(true))
 let hasExampleAttribute: Template.Attribute = .optional("hasExample", default: .boolean(false))
+let hasResourcesAttribute: Template.Attribute = .optional("hasResources", default: .boolean(false))
 
 let modulePath = "Modules/\(nameAttribute)"
 let teamPath = "Tuist/ProjectDescriptionHelpers/Team"
@@ -14,7 +15,8 @@ let template = Template(
         nameAttribute,
         moduleTypeAttribute,
         hasTestsAttribute,
-        hasExampleAttribute
+        hasExampleAttribute,
+        hasResourcesAttribute
     ],
     items: [
         .file(
@@ -36,6 +38,10 @@ let template = Template(
         .file(
             path: modulePath + "/Examples/Resources/.gitkeep",
             templatePath: "Examples/Resources/.gitkeep"
+        ),
+        .file(
+            path: modulePath + "/Resources/.gitkeep",
+            templatePath: "Resources/.gitkeep"
         ),
         .file(
             path: teamPath + "/Dependencies+\(nameAttribute).swift",
