@@ -12,6 +12,7 @@ public enum ModuleFactory {
     ///   - hasExample: Example 타겟 포함 여부 (기본값: false)
     ///   - overrides: 오버라이드할 Build Settings (화이트리스트만 허용)
     ///   - infoPlist: 커스텀 Info.plist 설정 (baseInfoPlist와 병합됨)
+    ///   - resources: 리소스 파일 경로 (리소스 사용 시 productType은 .framework 필요)
     /// - Returns: Project
     public static func makeCore(
         name: String,
@@ -21,9 +22,14 @@ public enum ModuleFactory {
         hasTests: Bool = false,
         hasExample: Bool = false,
         overrides: [OverridableSettings: SettingValue] = [:],
-        infoPlist: [String: Plist.Value]? = nil
+        infoPlist: [String: Plist.Value]? = nil,
+        resources: ResourceFileElements? = nil
     ) -> Project {
         var targets: [Target] = []
+
+        if resources != nil && productType == .staticFramework {
+            fatalError("[ModuleFactory] Resources require .framework. Set productType: .framework for module '\(name)'.")
+        }
 
         // Build Settings 적용
         let settings = overrides.isEmpty ? nil : OverridableSettings.toTuistSettings(overrides)
@@ -41,6 +47,7 @@ public enum ModuleFactory {
             deploymentTargets: deploymentTarget.toTuist,
             infoPlist: finalInfoPlist,
             sources: ["Sources/**"],
+            resources: resources,
             dependencies: dependencies.map { convertCoreDependency($0) },
             settings: settings
         )
@@ -89,6 +96,7 @@ public enum ModuleFactory {
     ///   - hasExample: Example 타겟 포함 여부 (기본값: false)
     ///   - overrides: 오버라이드할 Build Settings (화이트리스트만 허용)
     ///   - infoPlist: 커스텀 Info.plist 설정 (baseInfoPlist와 병합됨)
+    ///   - resources: 리소스 파일 경로 (리소스 사용 시 productType은 .framework 필요)
     /// - Returns: Project
     public static func makeFeature(
         name: String,
@@ -98,9 +106,14 @@ public enum ModuleFactory {
         hasTests: Bool = false,
         hasExample: Bool = false,
         overrides: [OverridableSettings: SettingValue] = [:],
-        infoPlist: [String: Plist.Value]? = nil
+        infoPlist: [String: Plist.Value]? = nil,
+        resources: ResourceFileElements? = nil
     ) -> Project {
         var targets: [Target] = []
+
+        if resources != nil && productType == .staticFramework {
+            fatalError("[ModuleFactory] Resources require .framework. Set productType: .framework for module '\(name)'.")
+        }
 
         // Build Settings 적용
         let settings = overrides.isEmpty ? nil : OverridableSettings.toTuistSettings(overrides)
@@ -117,6 +130,7 @@ public enum ModuleFactory {
             deploymentTargets: deploymentTarget.toTuist,
             infoPlist: finalInfoPlist,
             sources: ["Sources/**"],
+            resources: resources,
             dependencies: dependencies.map { convertFeatureDependency($0) },
             settings: settings
         )
