@@ -117,6 +117,33 @@ ModuleFactory.makeCore(
 )
 ```
 
+### Resources 정책 (M17)
+
+리소스를 사용하는 모듈은 `resources`를 지정하고 `productType: .framework`를 명시해야 합니다.
+
+```swift
+ModuleFactory.makeCore(
+    name: "CoreDesignSystem",
+    productType: .framework,
+    resources: ["Resources/**"]
+)
+```
+
+정책상 아래 조합은 허용되지 않습니다.
+
+```swift
+ModuleFactory.makeCore(
+    name: "CoreDesignSystem",
+    resources: ["Resources/**"]   // productType 기본값: .staticFramework
+)
+```
+
+위 경우 generate 시 즉시 실패합니다:
+
+```text
+[ModuleFactory] Resources require .framework. Set productType: .framework for module 'CoreDesignSystem'.
+```
+
 ### Deployment Target
 
 ```swift
@@ -452,6 +479,7 @@ ModuleFactory.makeFeature(
 ```bash
 mise exec -- tuist scaffold module --name CoreFoo --module_type core --has-tests true --has-example false
 mise exec -- tuist scaffold module --name FeatureBar --module_type feature --has-tests true --has-example true
+mise exec -- tuist scaffold module --name CoreDesignSystem --module_type core --has-tests true --has-example false --has-resources true
 ```
 
 **파라미터**:
@@ -459,14 +487,17 @@ mise exec -- tuist scaffold module --name FeatureBar --module_type feature --has
 - `module_type`: `core` 또는 `feature`
 - `hasTests`: 테스트 타겟 생성 여부
 - `hasExample`: Example 앱 타겟 생성 여부
+- `hasResources`: 모듈 리소스(`Resources/**`) 생성 여부. `true`면 `Project.swift`에 `productType: .framework`와 `resources`가 자동 반영됨
 
 **생성 결과**:
 - `Modules/{Name}/` 디렉토리와 기본 파일 생성
+- `hasResources: true`면 `Modules/{Name}/Resources/.gitkeep` 생성
 - `Tuist/ProjectDescriptionHelpers/Team/Dependencies+{Name}.swift` 자동 생성
 
 **주의사항**:
 - `Dependencies.swift`는 직접 수정하지 않고 확장 파일을 사용합니다
 - `hasTests/hasExample`이 false여도 디렉토리는 생성되며, 타겟만 비활성화됩니다
+- 리소스가 필요한 모듈은 반드시 `.framework`를 사용해야 합니다 (자동 전환 없음)
 
 ---
 
