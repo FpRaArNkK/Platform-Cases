@@ -39,6 +39,14 @@ mise exec -- tuist version
 ### 요구사항
 - iOS 16.0+
 
+## Remote Docs
+
+원격 전달/리뷰 상황에서 필요한 최소 문서 세트입니다.
+
+- [POLICY](Docs/POLICY.md)
+- [VALIDATION](Docs/VALIDATION.md)
+- [DESIGN](Docs/DESIGN.md)
+
 ---
 
 ## M2: 사용 예시
