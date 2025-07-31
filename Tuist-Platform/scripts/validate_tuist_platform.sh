@@ -161,6 +161,78 @@ done
 
 echo "✅ Layer 9 passed"
 
+# Layer 10: Dependency Source Policy (Dependencies.* only)
+echo ""
+echo "[Layer 10] Dependency Source Policy..."
+
+for f in Modules/*/Project.swift Modules/*/*/Project.swift; do
+    [ -f "$f" ] || continue
+
+    # 예외: Shared/, SmokeTest
+    [[ "$f" == Modules/Shared/* ]] && continue
+    [[ "$f" == *SmokeTest* ]] && continue
+
+    # Core/Feature Factory 모듈만 검사
+    if ! grep -q "makeCore(\|makeFeature(" "$f"; then
+        continue
+    fi
+
+    dep_lines=$(grep -n "dependencies[[:space:]]*:" "$f" || true)
+    [ -z "$dep_lines" ] && continue
+
+    while IFS=: read -r line_no line_content; do
+        [ -z "$line_no" ] && continue
+
+        # trailing inline comment 제거
+        line_content=$(echo "$line_content" | sed 's/[[:space:]]*\/\/.*$//')
+        line_trimmed=$(echo "$line_content" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+
+        # 허용: dependencies: Dependencies.<key>
+        if echo "$line_trimmed" | grep -Eq '^dependencies[[:space:]]*:[[:space:]]*Dependencies\.[A-Za-z_][A-Za-z0-9_]*,?$'; then
+            continue
+        fi
+
+        # 명시 금지: inline array
+        if echo "$line_trimmed" | grep -Eq '^dependencies[[:space:]]*:[[:space:]]*\['; then
+            echo "❌ Dependency source policy violation: $f:$line_no"
+            echo "   Inline dependencies array is not allowed."
+            echo "   Use: dependencies: Dependencies.<key>"
+            exit 10
+        fi
+
+        # multiline 형태: dependencies: 다음 라인 검사
+        if echo "$line_trimmed" | grep -Eq '^dependencies[[:space:]]*:[[:space:]]*$'; then
+            next_line=$(tail -n +"$((line_no + 1))" "$f" \
+                | sed -n '/^[[:space:]]*$/d; /^[[:space:]]*\/\//d; p' \
+                | head -n 1 \
+                | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/[[:space:]]*\/\/.*$//')
+
+            if echo "$next_line" | grep -Eq '^Dependencies\.[A-Za-z_][A-Za-z0-9_]*,?$'; then
+                continue
+            fi
+
+            if echo "$next_line" | grep -Eq '^\['; then
+                echo "❌ Dependency source policy violation: $f:$line_no"
+                echo "   Inline dependencies array is not allowed."
+                echo "   Use: dependencies: Dependencies.<key>"
+                exit 10
+            fi
+
+            echo "❌ Dependency source policy violation: $f:$line_no"
+            echo "   Invalid dependencies source."
+            echo "   Use: dependencies: Dependencies.<key>"
+            exit 10
+        fi
+
+        echo "❌ Dependency source policy violation: $f:$line_no"
+        echo "   Invalid dependencies source."
+        echo "   Use: dependencies: Dependencies.<key>"
+        exit 10
+    done <<< "$dep_lines"
+done
+
+echo "✅ Layer 10 passed"
+
 echo ""
 echo "=========================================="
 echo "✅ All Layers Passed!"
