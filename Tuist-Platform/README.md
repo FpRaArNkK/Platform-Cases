@@ -168,23 +168,55 @@ ModuleFactory.makeCore(
 
 ### 의존성 설정
 
+### 의존성 단일 소스 정책 (M18A)
+
+Core/Feature 모듈은 `Project.swift`에서 inline dependencies를 직접 선언하지 않고, 반드시 `Dependencies.*`를 경유해야 합니다.
+
+**허용**:
+```swift
+let project = ModuleFactory.makeFeature(
+    name: "FeatureHome",
+    dependencies: Dependencies.featureHome
+)
+```
+
+**금지**:
+```swift
+let project = ModuleFactory.makeFeature(
+    name: "FeatureHome",
+    dependencies: [
+        .core("CoreKit")
+    ]
+)
+```
+
+위반 시 `./scripts/validate_tuist_platform.sh` Layer 10에서 실패하며 `exit 10`을 반환합니다.
+
 **Core 모듈 참조**:
 ```swift
-ModuleFactory.makeFeature(
-    name: "FeatureProfile",
-    dependencies: [
+extension Dependencies {
+    public static let featureProfile: [FeatureDependency] = [
         .core("CoreKit"),
         .core("CoreNetwork")
     ]
+}
+```
+
+```swift
+ModuleFactory.makeFeature(
+    name: "FeatureProfile",
+    dependencies: Dependencies.featureProfile
 )
 ```
 
 **External 패키지** (SPM):
 ```swift
-dependencies: [
-    .external("Alamofire"),
-    .external("RxSwift")
-]
+extension Dependencies {
+    public static let featureNetwork: [FeatureDependency] = [
+        .external("Alamofire"),
+        .external("RxSwift")
+    ]
+}
 ```
 
 ### Tests 비활성화
