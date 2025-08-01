@@ -37,7 +37,40 @@ if [ -z "$DEST_NAME" ] || [ -z "$DEST_OS" ]; then
 fi
 
 AVAILABLE_DEVICES=$(xcrun simctl list devices available 2>/dev/null || true)
-if ! echo "$AVAILABLE_DEVICES" | grep -F "$DEST_NAME (" | grep -F "($DEST_OS)" > /dev/null; then
+if ! echo "$AVAILABLE_DEVICES" | awk -v expected_os="$DEST_OS" -v expected_name="$DEST_NAME" '
+    BEGIN { in_ios_runtime = 0; found = 0 }
+    /^--[[:space:]]iOS[[:space:]]/ {
+        runtime = $0
+        sub(/^--[[:space:]]iOS[[:space:]]*/, "", runtime)
+        sub(/[[:space:]]*--$/, "", runtime)
+        in_ios_runtime = (runtime == expected_os)
+        next
+    }
+    /^--[[:space:]]/ {
+        in_ios_runtime = 0
+        next
+    }
+    {
+        if (!in_ios_runtime) {
+            next
+        }
+
+        device = $0
+        sub(/^[[:space:]]+/, "", device)
+        sub(/[[:space:]]+\([0-9A-Fa-f-]+\).*/, "", device)
+
+        if (device == expected_name) {
+            found = 1
+            exit 0
+        }
+    }
+    END {
+        if (found == 1) {
+            exit 0
+        }
+        exit 1
+    }
+'; then
     echo "❌ Validation destination is not available"
     echo "   Current: $VALIDATION_DESTINATION"
     echo "   Please set VALIDATION_DESTINATION to an available simulator."
