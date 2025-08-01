@@ -394,6 +394,24 @@ let project = Project(
 ./scripts/validate_tuist_platform.sh
 ```
 
+**destination override (M18B)**:
+```bash
+# 기본값 사용
+./scripts/validate_tuist_platform.sh
+
+# 로컬 환경에 맞는 시뮬레이터로 override
+VALIDATION_DESTINATION='platform=iOS Simulator,name=iPhone 15,OS=17.5' \
+./scripts/validate_tuist_platform.sh
+```
+
+**CI 예시**:
+```bash
+export VALIDATION_DESTINATION='platform=iOS Simulator,name=iPhone 14 Pro,OS=16.0'
+./scripts/validate_tuist_platform.sh
+```
+
+`VALIDATION_DESTINATION` 형식은 반드시 `platform=iOS Simulator,name=<Device>,OS=<Version>` 이어야 하며, 사용 가능한 시뮬레이터가 아니면 스크립트는 `exit 11`로 실패합니다.
+
 **동작 방식**:
 - `Team/Dependencies.swift`를 파싱하여 모듈 간 의존성 관계 추출
 - `tsort` 유틸리티를 이용한 위상 정렬(Topological Sort)
