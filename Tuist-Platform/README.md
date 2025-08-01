@@ -352,29 +352,21 @@ final class CoreKitTests: XCTestCase {
 
 **Project.swift 설정**:
 
-ModuleFactory를 사용하지 않고 직접 Project를 정의할 때 Tests 타겟에 TestSupport를 추가합니다.
+정책상 모듈은 `Project()`를 직접 생성하지 않고 `ModuleFactory`를 사용합니다.
 
 ```swift
 import ProjectDescription
+import ProjectDescriptionHelpers
 
-let project = Project(
+let project = ModuleFactory.makeCore(
     name: "CoreKit",
-    targets: [
-        .target(
-            name: "CoreKit",
-            // ... main target config
-        ),
-        .target(
-            name: "CoreKitTests",
-            product: .unitTests,
-            dependencies: [
-                .target(name: "CoreKit"),
-                .project(target: "TestSupport", path: .relativeToRoot("Modules/Shared/TestSupport"))
-            ]
-        )
-    ]
+    dependencies: Dependencies.coreKit,
+    hasTests: true,
+    hasExample: true
 )
 ```
+
+의존성도 `Project.swift` 인라인 배열이 아니라 `Dependencies.*`를 통해 선언합니다.
 
 **주의사항**:
 - TestSupport는 **Tests 타겟에서만** 사용해야 합니다
