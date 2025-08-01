@@ -17,10 +17,33 @@ fi
 
 # Tuist 버전 출력
 TUIST_VERSION=$(mise exec -- tuist version 2>/dev/null || echo "unknown")
+DEFAULT_VALIDATION_DESTINATION='platform=iOS Simulator,name=iPhone 14 Pro,OS=16.0'
+VALIDATION_DESTINATION="${VALIDATION_DESTINATION:-$DEFAULT_VALIDATION_DESTINATION}"
 echo "=== Tuist Platform Validation Script ==="
 echo "Project Root: $PROJECT_ROOT"
 echo "Tuist version: $TUIST_VERSION (via mise)"
+echo "Validation destination: $VALIDATION_DESTINATION"
 echo ""
+
+# Validation destination 유효성 사전 검증
+DEST_NAME=$(echo "$VALIDATION_DESTINATION" | sed -n "s/.*name=\([^,]*\).*/\1/p")
+DEST_OS=$(echo "$VALIDATION_DESTINATION" | sed -n "s/.*OS=\([^,]*\).*/\1/p")
+
+if [ -z "$DEST_NAME" ] || [ -z "$DEST_OS" ]; then
+    echo "❌ Invalid VALIDATION_DESTINATION format"
+    echo "   Current: $VALIDATION_DESTINATION"
+    echo "   Expected: platform=iOS Simulator,name=<Device Name>,OS=<Version>"
+    exit 11
+fi
+
+AVAILABLE_DEVICES=$(xcrun simctl list devices available 2>/dev/null || true)
+if ! echo "$AVAILABLE_DEVICES" | grep -F "$DEST_NAME (" | grep -F "($DEST_OS)" > /dev/null; then
+    echo "❌ Validation destination is not available"
+    echo "   Current: $VALIDATION_DESTINATION"
+    echo "   Please set VALIDATION_DESTINATION to an available simulator."
+    echo "   Example: VALIDATION_DESTINATION='platform=iOS Simulator,name=iPhone 14 Pro,OS=16.0' ./scripts/validate_tuist_platform.sh"
+    exit 11
+fi
 
 # Layer 1: File Existence
 echo "[Layer 1] Checking files..."
@@ -46,8 +69,8 @@ echo "✅ Layer 3 passed"
 # Layer 4: Test
 echo ""
 echo "[Layer 4] Testing..."
-(cd Modules/CoreKit && xcodebuild test -scheme CoreKit -workspace CoreKit.xcworkspace -destination 'platform=iOS Simulator,name=iPhone 14 Pro,OS=16.0' > /dev/null 2>&1) || { echo "❌ CoreKit test failed"; exit 4; }
-(cd Modules/FeatureHome && xcodebuild test -scheme FeatureHome -workspace FeatureHome.xcworkspace -destination 'platform=iOS Simulator,name=iPhone 14 Pro,OS=16.0' > /dev/null 2>&1) || { echo "❌ FeatureHome test failed"; exit 4; }
+(cd Modules/CoreKit && xcodebuild test -scheme CoreKit -workspace CoreKit.xcworkspace -destination "$VALIDATION_DESTINATION" > /dev/null 2>&1) || { echo "❌ CoreKit test failed"; exit 4; }
+(cd Modules/FeatureHome && xcodebuild test -scheme FeatureHome -workspace FeatureHome.xcworkspace -destination "$VALIDATION_DESTINATION" > /dev/null 2>&1) || { echo "❌ FeatureHome test failed"; exit 4; }
 echo "✅ Layer 4 passed"
 
 # Layer 5: Dependency Direction Check
