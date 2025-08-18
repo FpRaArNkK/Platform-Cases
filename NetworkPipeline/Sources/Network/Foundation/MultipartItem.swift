@@ -1,0 +1,15 @@
+import Foundation
+
+/// 멀티파트 업로드 파일을 정의하는 구조체
+struct MultipartFile {
+    let fieldName: String
+    let fileName: String
+    let mimeType: String
+    let data: Data
+}
+
+/// 멀티파트 업로드 JSON을 정의하는 구조체
+struct MultipartJSON {
+    let jsonName: String
+    let json: Encodable
+}
