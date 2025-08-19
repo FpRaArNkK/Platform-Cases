@@ -1,7 +1,7 @@
 import Foundation
 
 /// 네트워크 오류 정의 — HTTP 상태 코드 기반 분류만. UI side-effect 없음.
-enum NetworkError: Error {
+enum NetworkError: Error, Sendable {
 
     // MARK: - Client Errors (400 ~ 499)
     case clientError(statusCode: Int, message: String?)
@@ -23,6 +23,24 @@ enum NetworkError: Error {
 
     // MARK: - Unknown Errors
     case unknown(statusCode: Int?, message: String?)
+}
+
+// MARK: - StatusCode Factory (SA-3)
+
+extension NetworkError {
+    /// statusCode → case 단일 변환점
+    static func from(statusCode: Int, message: String?) -> NetworkError {
+        switch statusCode {
+        case 400: return .badRequest(message: message)
+        case 401: return .unauthorized(message: message)
+        case 403: return .forbidden(message: message)
+        case 404: return .notFound(message: message)
+        case 409: return .conflict(message: message)
+        case 400..<500: return .clientError(statusCode: statusCode, message: message)
+        case 500..<600: return .serverError(statusCode: statusCode, message: message)
+        default: return .unknown(statusCode: statusCode, message: message)
+        }
+    }
 }
 
 // MARK: - Error Description
