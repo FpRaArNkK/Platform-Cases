@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "NetworkPipeline",
-    platforms: [.iOS(.v16)],
+    platforms: [.iOS(.v16), .macOS(.v13)],
     products: [
         .library(name: "NetworkPipeline", targets: ["Network"]),
     ],
