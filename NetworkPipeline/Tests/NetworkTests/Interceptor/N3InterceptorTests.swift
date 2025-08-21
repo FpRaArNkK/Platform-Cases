@@ -148,4 +148,43 @@ final class N3InterceptorTests: XCTestCase {
         XCTAssertFalse(shouldRetryExceeded)
     }
 
+    // MARK: - N3-IT-NEG-001: ProgressIndicatorInterceptor 미존재
+    // I-8: 파일 미존재 + NotificationCenter.default.post 호출 없음
+
+    func test_N3_IT_NEG_001_noProgressIndicatorInterceptor() throws {
+        // Sources/Network/Interceptor/Implements/ 디렉토리에
+        // ProgressIndicator 관련 파일이 없어야 한다
+
+        let sourcesPath = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent() // Interceptor/
+            .deletingLastPathComponent() // NetworkTests/
+            .deletingLastPathComponent() // Tests/
+            .appendingPathComponent("Sources/Network/Interceptor/Implements")
+
+        if FileManager.default.fileExists(atPath: sourcesPath.path) {
+            let files = try FileManager.default.contentsOfDirectory(atPath: sourcesPath.path)
+            let progressFiles = files.filter { $0.lowercased().contains("progress") }
+            XCTAssertTrue(progressFiles.isEmpty, "ProgressIndicator 관련 파일이 존재합니다: \(progressFiles)")
+        }
+
+        // 소스코드 내 NotificationCenter.default.post 호출이 없어야 한다
+        let networkSourcePath = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/Network")
+
+        if FileManager.default.fileExists(atPath: networkSourcePath.path) {
+            let enumerator = FileManager.default.enumerator(atPath: networkSourcePath.path)
+            while let file = enumerator?.nextObject() as? String {
+                guard file.hasSuffix(".swift") else { continue }
+                let filePath = networkSourcePath.appendingPathComponent(file)
+                let content = try String(contentsOf: filePath, encoding: .utf8)
+                XCTAssertFalse(
+                    content.contains("NotificationCenter.default.post"),
+                    "NotificationCenter.default.post 호출이 \(file)에서 발견됨"
+                )
+            }
+        }
+    }
 }
