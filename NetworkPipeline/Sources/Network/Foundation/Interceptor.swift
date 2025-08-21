@@ -1,7 +1,7 @@
 import Foundation
 
 /// 네트워크 요청/응답을 가로채는 인터셉터 프로토콜
-protocol Interceptor {
+protocol Interceptor: Sendable {
     /// 인터셉터의 우선순위
     var priority: InterceptorPriority { get }
     /// 요청 재수행 최대값
