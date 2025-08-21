@@ -148,6 +148,52 @@ final class N3InterceptorTests: XCTestCase {
         XCTAssertFalse(shouldRetryExceeded)
     }
 
+    // MARK: - N3-IT-008: 동일 타입 dedup 확인
+    // I-4: 같은 타입 Interceptor 2개 등록 → 1개만 유지
+
+    func test_N3_IT_008_dedupRemovesSameType() async throws {
+        let auth1 = AuthTokenInterceptor(tokenProvider: { "token-A" })
+        let auth2 = AuthTokenInterceptor(tokenProvider: { "token-B" })
+        let logging1 = LoggingInterceptor()
+        let logging2 = LoggingInterceptor()
+
+        let pipeline = InterceptorPipeline(interceptors: [auth1, auth2, logging1, logging2])
+        let request = URLRequest(url: URL(string: "https://example.com")!)
+        let adapted = try await pipeline.adapt(request)
+
+        // AuthTokenInterceptor가 1개만 동작했으면 헤더 값은 첫 번째(token-A)
+        XCTAssertEqual(adapted.value(forHTTPHeaderField: "Authorization"), "SESSION-ID token-A")
+    }
+
+    // MARK: - N3-IT-009: 서로 다른 타입은 보존
+    // I-4: Auth + Retry → 둘 다 유지
+
+    func test_N3_IT_009_dedupPreservesDifferentTypes() {
+        let auth = AuthTokenInterceptor(tokenProvider: { "token" })
+        let retry = RetryInterceptor(maxRetryCount: 3)
+        let caching = CachingInterceptor(shouldForceRefresh: false)
+
+        let pipeline = InterceptorPipeline(interceptors: [auth, retry, caching])
+        // maxRetryCount가 존재하면 RetryInterceptor가 살아있다는 증거
+        XCTAssertEqual(pipeline.getMaxRetryCount(), 3)
+    }
+
+    // MARK: - N3-IT-010: 순서 보존 (먼저 등록된 인스턴스 우선)
+    // I-4: [Auth(A), Logging, Auth(B)] → Auth(A)가 유지
+
+    func test_N3_IT_010_dedupKeepsFirstInstance() async throws {
+        let authFirst = AuthTokenInterceptor(tokenProvider: { "FIRST" })
+        let logging = LoggingInterceptor()
+        let authSecond = AuthTokenInterceptor(tokenProvider: { "SECOND" })
+
+        let pipeline = InterceptorPipeline(interceptors: [authFirst, logging, authSecond])
+        let request = URLRequest(url: URL(string: "https://example.com")!)
+        let adapted = try await pipeline.adapt(request)
+
+        // 첫 번째 Auth(FIRST)가 유지되어야 함
+        XCTAssertEqual(adapted.value(forHTTPHeaderField: "Authorization"), "SESSION-ID FIRST")
+    }
+
     // MARK: - N3-IT-NEG-001: ProgressIndicatorInterceptor 미존재
     // I-8: 파일 미존재 + NotificationCenter.default.post 호출 없음
 

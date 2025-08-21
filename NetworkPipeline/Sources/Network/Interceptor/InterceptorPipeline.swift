@@ -43,10 +43,12 @@ struct InterceptorPipeline {
 // MARK: - Private Helpers
 
 private extension InterceptorPipeline {
-    /// 중복 제거 — HashableInterceptor 래퍼로 Set 변환
+    /// 중복 제거 — 타입 기반 (동일 타입은 먼저 등록된 인스턴스 유지)
     static func removeDuplicates(of interceptors: [any Interceptor]) -> [any Interceptor] {
-        let hashable = interceptors.map { HashableInterceptor($0) }
-        return Array(Set(hashable)).map { $0.interceptor }
+        var seen = Set<String>()
+        return interceptors.filter { interceptor in
+            seen.insert(String(describing: type(of: interceptor))).inserted
+        }
     }
 
     /// 우선순위 정렬 — priority 오름차순, 동일 시 타입명 사전순
