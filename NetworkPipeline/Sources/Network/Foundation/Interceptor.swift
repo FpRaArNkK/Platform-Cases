@@ -1,7 +1,7 @@
 import Foundation
 
 /// 네트워크 요청/응답을 가로채는 인터셉터 프로토콜
-protocol Interceptor: Sendable {
+package protocol Interceptor: Sendable {
     /// 인터셉터의 우선순위
     var priority: InterceptorPriority { get }
     /// 요청 재수행 최대값
@@ -16,9 +16,9 @@ protocol Interceptor: Sendable {
 
 /// 기본 구현 제공 (옵션 메서드 역할)
 extension Interceptor {
-    var priority: InterceptorPriority { .normal }
-    var maxRetryCount: Int? { nil }
-    func adapt(request: URLRequest) async throws -> URLRequest { request }
-    func validate(response: URLResponse, data: Data) async throws {}
-    func retry(request: URLRequest, dueTo error: Error, attempt: Int) async throws -> Bool { false }
+    package var priority: InterceptorPriority { .normal }
+    package var maxRetryCount: Int? { nil }
+    package func adapt(request: URLRequest) async throws -> URLRequest { request }
+    package func validate(response: URLResponse, data: Data) async throws {}
+    package func retry(request: URLRequest, dueTo error: Error, attempt: Int) async throws -> Bool { false }
 }

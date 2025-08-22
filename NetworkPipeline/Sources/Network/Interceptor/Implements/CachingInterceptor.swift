@@ -1,8 +1,8 @@
 import Foundation
 
 /// 네트워크 요청 캐싱을 처리하는 인터셉터
-struct CachingInterceptor: Interceptor {
-    let priority: InterceptorPriority = .low
+package struct CachingInterceptor: Interceptor {
+    package let priority: InterceptorPriority = .low
     let shouldForceRefresh: Bool
 
     /// 초기화
@@ -11,7 +11,7 @@ struct CachingInterceptor: Interceptor {
         self.shouldForceRefresh = shouldForceRefresh
     }
 
-    func adapt(request: URLRequest) async throws -> URLRequest {
+    package func adapt(request: URLRequest) async throws -> URLRequest {
         var request = request
 
         // GET 요청에 대해서만 캐싱 정책을 적용

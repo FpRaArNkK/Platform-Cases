@@ -1,7 +1,7 @@
 import Foundation
 
 /// HTTP 요청의 파라미터 인코딩 방식 정의
-enum ParameterEncoding {
+public enum ParameterEncoding {
     case url
     case json
 

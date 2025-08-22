@@ -1,7 +1,7 @@
 import Foundation
 
 /// 네트워크 오류 정의 — HTTP 상태 코드 기반 분류만. UI side-effect 없음.
-enum NetworkError: Error, Sendable {
+public enum NetworkError: Error, Sendable {
 
     // MARK: - Client Errors (400 ~ 499)
     case clientError(statusCode: Int, message: String?)
@@ -46,7 +46,7 @@ extension NetworkError {
 // MARK: - Error Description
 
 extension NetworkError: LocalizedError {
-    var errorDescription: String? {
+    public var errorDescription: String? {
         switch self {
         case .clientError(let statusCode, let message),
              .serverError(let statusCode, let message):

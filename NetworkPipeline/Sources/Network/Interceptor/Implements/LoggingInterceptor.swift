@@ -2,11 +2,11 @@ import Foundation
 import os.log
 
 /// 네트워크 요청/응답을 로깅하는 인터셉터
-struct LoggingInterceptor: Interceptor {
-    let priority: InterceptorPriority = .highest
+package struct LoggingInterceptor: Interceptor {
+    package let priority: InterceptorPriority = .highest
     private let logger = Logger()
 
-    func adapt(request: URLRequest) async throws -> URLRequest {
+    package func adapt(request: URLRequest) async throws -> URLRequest {
         logger.log("""
         🔹 [REQUEST START]
         - Time: \(Date())
@@ -18,7 +18,7 @@ struct LoggingInterceptor: Interceptor {
         return request
     }
 
-    func validate(response: URLResponse, data: Data) async throws {
+    package func validate(response: URLResponse, data: Data) async throws {
         guard let httpResponse = response as? HTTPURLResponse else { return }
         logger.log("""
         ✅ [RESPONSE RECEIVED]
@@ -30,7 +30,7 @@ struct LoggingInterceptor: Interceptor {
         """)
     }
 
-    func retry(request: URLRequest, dueTo error: Error, attempt: Int) async throws -> Bool {
+    package func retry(request: URLRequest, dueTo error: Error, attempt: Int) async throws -> Bool {
         logger.warning("""
         ⚠️ [RETRY ATTEMPT]
         - Attempt: \(attempt)

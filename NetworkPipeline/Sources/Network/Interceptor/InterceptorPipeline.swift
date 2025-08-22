@@ -1,7 +1,7 @@
 import Foundation
 
 /// 여러 Interceptor를 관리하는 파이프라인
-struct InterceptorPipeline: Sendable {
+package struct InterceptorPipeline: Sendable {
     private let interceptors: [any Interceptor]
 
     /// InterceptorPipeline 초기화 (중복 제거 후 우선순위 정렬)

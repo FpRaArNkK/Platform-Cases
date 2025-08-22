@@ -1,8 +1,8 @@
 import Foundation
 
 /// 네트워크 요청에 인증 정보를 추가하는 인터셉터
-struct AuthTokenInterceptor: Interceptor {
-    let priority: InterceptorPriority = .highest
+package struct AuthTokenInterceptor: Interceptor {
+    package let priority: InterceptorPriority = .highest
     private let tokenProvider: @Sendable () async throws -> String?
 
     /// 초기화
@@ -11,7 +11,7 @@ struct AuthTokenInterceptor: Interceptor {
         self.tokenProvider = tokenProvider
     }
 
-    func adapt(request: URLRequest) async throws -> URLRequest {
+    package func adapt(request: URLRequest) async throws -> URLRequest {
         var request = request
         guard let sessionId = try await tokenProvider() else {
             return request

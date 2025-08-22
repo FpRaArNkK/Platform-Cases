@@ -1,7 +1,7 @@
 import Foundation
 
 /// 멀티파트 업로드 파일을 정의하는 구조체
-struct MultipartFile: Sendable {
+public struct MultipartFile: Sendable {
     let fieldName: String
     let fileName: String
     let mimeType: String
@@ -9,7 +9,7 @@ struct MultipartFile: Sendable {
 }
 
 /// 멀티파트 업로드 JSON을 정의하는 구조체
-struct MultipartJSON {
+public struct MultipartJSON {
     let jsonName: String
     let json: Encodable
 }

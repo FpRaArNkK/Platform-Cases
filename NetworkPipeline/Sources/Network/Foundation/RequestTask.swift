@@ -1,7 +1,7 @@
 import Foundation
 
 /// API 요청 타입을 정의하는 Enum
-enum RequestTask {
+public enum RequestTask {
     /// 단순한 요청 (ex: GET /users)
     case requestPlain
     /// URL 쿼리 또는 JSON 바디 파라미터를 포함한 요청
