@@ -20,6 +20,7 @@ public enum NetworkError: Error, Sendable {
 
     // MARK: - Parsing Errors
     case decodingError(message: String?)
+    case encodingFailed(Error)
 
     // MARK: - Unknown Errors
     case unknown(statusCode: Int?, message: String?)
@@ -67,6 +68,8 @@ extension NetworkError: LocalizedError {
             return "네트워크 연결이 없습니다."
         case .decodingError(let message):
             return "디코딩 실패: \(message ?? "JSON 변환 오류")"
+        case .encodingFailed(let error):
+            return "인코딩 실패: \(error.localizedDescription)"
         case .unknown(let statusCode, let message):
             return "[\(statusCode ?? 0)] \(message ?? "알 수 없는 오류 발생")"
         }
