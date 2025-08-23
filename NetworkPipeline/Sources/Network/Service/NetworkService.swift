@@ -1,0 +1,95 @@
+import Foundation
+
+/// 네트워크 서비스 구현 (Protocol-based DI)
+public final class NetworkService: NetworkServiceProtocol, Sendable {
+    private let session: any URLSessionProtocol
+    private let pipeline: InterceptorPipeline
+    private let decoder: JSONDecoder
+
+    /// 초기화
+    /// - Parameters:
+    ///   - session: URLSession 또는 테스트용 Stub (기본값: URLSession.shared)
+    ///   - pipeline: Interceptor 파이프라인 (필수 주입)
+    ///   - decoder: JSON 디코더 (기본값: JSONDecoder())
+    package init(
+        session: any URLSessionProtocol = URLSession.shared,
+        pipeline: InterceptorPipeline,
+        decoder: JSONDecoder = JSONDecoder()
+    ) {
+        self.session = session
+        self.pipeline = pipeline
+        self.decoder = decoder
+    }
+
+    /// 네트워크 요청 수행 (5-step flow + retry 통합)
+    public func request<T: Decodable>(
+        _ target: some TargetType,
+        as type: T.Type
+    ) async throws -> T {
+        let maxRetries = pipeline.getMaxRetryCount() ?? 0
+        var attempt = 0
+
+        while true {
+            do {
+                // Step 1: Build URLRequest
+                var request = try buildRequest(from: target)
+
+                // Step 2: Adapt via Pipeline
+                request = try await pipeline.adapt(request)
+
+                // Step 3: Execute Network Call
+                let (data, response) = try await session.data(for: request)
+
+                // Step 4: Validate via Pipeline
+                try await pipeline.validate(response, data: data)
+
+                // Step 5: Decode
+                let decoded = try decoder.decode(T.self, from: data)
+                return decoded
+
+            } catch {
+                // Retry 판정
+                let request = try buildRequest(from: target)
+                let shouldRetry = (try? await pipeline.shouldRetry(request, dueTo: error, attempt: attempt)) ?? false
+
+                if shouldRetry && attempt < maxRetries {
+                    // Exponential backoff: 2^attempt * 100ms
+                    let delayNanoseconds = retryDelay(for: attempt)
+                    try await Task.sleep(nanoseconds: delayNanoseconds)
+                    attempt += 1
+                    continue
+                } else {
+                    throw error
+                }
+            }
+        }
+    }
+
+    // MARK: - Private Methods
+
+    /// URLRequest 생성 + Error Wrapping (SA-4)
+    private func buildRequest(from target: some TargetType) throws -> URLRequest {
+        // URL 구성
+        let url = target.baseURL.appendingPathComponent(target.path)
+        var request = URLRequest(url: url)
+        request.httpMethod = target.method.rawValue
+
+        // Headers 설정
+        target.headers?.forEach { key, value in
+            request.setValue(value, forHTTPHeaderField: key)
+        }
+
+        // RequestTask 적용 (EncodingError → NetworkError.encodingFailed 래핑)
+        do {
+            return try target.task.configureURLRequest(request)
+        } catch {
+            throw NetworkError.encodingFailed(error)
+        }
+    }
+
+    /// Exponential backoff delay 계산 (2^attempt * 100ms)
+    private func retryDelay(for attempt: Int) -> UInt64 {
+        let milliseconds = UInt64(100 * (1 << attempt))  // 100 * 2^attempt
+        return milliseconds * 1_000_000  // nanoseconds 변환
+    }
+}
