@@ -24,7 +24,22 @@ package struct RetryInterceptor: Interceptor {
     package func retry(request: URLRequest, dueTo error: Error, attempt: Int) async throws -> Bool {
         guard let maxRetryCount else { return false }
         if attempt >= maxRetryCount { return false }
-        guard let urlError = error as? URLError, retryableErrors.contains(urlError.code) else { return false }
-        return true
+
+        // URLError 직접 매칭
+        if let urlError = error as? URLError, retryableErrors.contains(urlError.code) {
+            return true
+        }
+
+        // SA-11: NetworkError 매핑 후 전달되는 경우
+        if let networkError = error as? NetworkError {
+            switch networkError {
+            case .timeout, .noInternet:
+                return true
+            default:
+                return false
+            }
+        }
+
+        return false
     }
 }
