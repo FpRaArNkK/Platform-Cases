@@ -33,7 +33,7 @@ final class N5ServiceTests: XCTestCase {
         )
 
         let pipeline = InterceptorPipeline(interceptors: [])
-        let service = NetworkService(session: stubSession, pipeline: pipeline)
+        let service = NetworkService(session: stubSession, pipeline: pipeline, decoder: JSONDecoder())
 
         // When: request 호출
         let result = try await service.request(MockTarget(), as: TestModel.self)
@@ -75,7 +75,7 @@ final class N5ServiceTests: XCTestCase {
         // Mock retry interceptor
         let retryInterceptor = RetryInterceptor(maxRetryCount: 3)
         let pipeline = InterceptorPipeline(interceptors: [retryInterceptor])
-        let service = NetworkService(session: stubSession, pipeline: pipeline)
+        let service = NetworkService(session: stubSession, pipeline: pipeline, decoder: JSONDecoder())
 
         // Stub: 처음 2번 timeout, 3번째 성공
         let testData = try JSONEncoder().encode(TestModel(id: 1, name: "Retry"))
@@ -87,8 +87,12 @@ final class N5ServiceTests: XCTestCase {
             _ = try await service.request(MockTarget(), as: TestModel.self)
             XCTFail("Should throw timeout error after max retries")
         } catch {
-            // Then: retry 실행 후 최종 실패
-            XCTAssertTrue(error is URLError)
+            // Then: retry 실행 후 최종 실패 (SA-11: URLError → NetworkError 매핑)
+            if case NetworkError.timeout = error {
+                // Success: URLError.timedOut → NetworkError.timeout
+            } else {
+                XCTFail("Expected NetworkError.timeout, got \(error)")
+            }
         }
     }
 
@@ -109,7 +113,7 @@ final class N5ServiceTests: XCTestCase {
             headerFields: nil
         )
 
-        let service = NetworkService(session: stubSession, pipeline: pipeline)
+        let service = NetworkService(session: stubSession, pipeline: pipeline, decoder: JSONDecoder())
 
         // When: request 실행
         _ = try await service.request(MockTarget(), as: TestModel.self)
@@ -192,7 +196,7 @@ final class N5ServiceTests: XCTestCase {
             headerFields: nil
         )
 
-        let service = NetworkService(session: stubSession, pipeline: pipeline)
+        let service = NetworkService(session: stubSession, pipeline: pipeline, decoder: JSONDecoder())
 
         // When: request 실행
         let result = try await service.request(MockTarget(), as: TestModel.self)
