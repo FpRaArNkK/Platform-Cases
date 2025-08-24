@@ -44,6 +44,22 @@ extension NetworkError {
     }
 }
 
+// MARK: - URLError Factory (SA-11)
+
+extension NetworkError {
+    /// URLError → NetworkError 매핑
+    static func from(urlError: URLError) -> NetworkError {
+        switch urlError.code {
+        case .timedOut:
+            return .timeout
+        case .notConnectedToInternet, .networkConnectionLost:
+            return .noInternet
+        default:
+            return .unknown(statusCode: nil, message: urlError.localizedDescription)
+        }
+    }
+}
+
 // MARK: - Error Description
 
 extension NetworkError: LocalizedError {

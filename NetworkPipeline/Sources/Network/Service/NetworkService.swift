@@ -10,11 +10,11 @@ public final class NetworkService: NetworkServiceProtocol, Sendable {
     /// - Parameters:
     ///   - session: URLSession 또는 테스트용 Stub (기본값: URLSession.shared)
     ///   - pipeline: Interceptor 파이프라인 (필수 주입)
-    ///   - decoder: JSON 디코더 (기본값: JSONDecoder())
+    ///   - decoder: JSON 디코더 (기본값: JSONDecoder(setting: .defaultSetting))
     package init(
         session: any URLSessionProtocol = URLSession.shared,
         pipeline: InterceptorPipeline,
-        decoder: JSONDecoder = JSONDecoder()
+        decoder: JSONDecoder = JSONDecoder(setting: .defaultSetting)
     ) {
         self.session = session
         self.pipeline = pipeline
@@ -30,30 +30,63 @@ public final class NetworkService: NetworkServiceProtocol, Sendable {
         var attempt = 0
 
         while true {
-            do {
-                // Step 1: Build URLRequest
-                var request = try buildRequest(from: target)
+            // SA-13: Cancellation check
+            try Task.checkCancellation()
 
+            // SA-14: buildRequest 1회 (loop 상단, catch에서 재활용)
+            let request = try buildRequest(from: target)
+
+            do {
                 // Step 2: Adapt via Pipeline
-                request = try await pipeline.adapt(request)
+                let adaptedRequest = try await pipeline.adapt(request)
 
                 // Step 3: Execute Network Call
-                let (data, response) = try await session.data(for: request)
+                let (data, response) = try await session.data(for: adaptedRequest)
 
                 // Step 4: Validate via Pipeline
                 try await pipeline.validate(response, data: data)
 
-                // Step 5: Decode
-                let decoded = try decoder.decode(T.self, from: data)
-                return decoded
+                // Step 5: Decode — SA-10: DecodingError 래핑
+                do {
+                    let decoded = try decoder.decode(T.self, from: data)
+                    return decoded
+                } catch let decodingError as DecodingError {
+                    throw NetworkError.decodingError(
+                        message: decodingError.localizedDescription
+                    )
+                }
 
-            } catch {
-                // Retry 판정
-                let request = try buildRequest(from: target)
-                let shouldRetry = (try? await pipeline.shouldRetry(request, dueTo: error, attempt: attempt)) ?? false
+            } catch let urlError as URLError {
+                // SA-11: URLError → NetworkError 매핑
+                let networkError = NetworkError.from(urlError: urlError)
+
+                // SA-12: shouldRetry 에러 전파
+                let shouldRetry: Bool
+                do {
+                    shouldRetry = try await pipeline.shouldRetry(request, dueTo: networkError, attempt: attempt)
+                } catch {
+                    throw error
+                }
 
                 if shouldRetry && attempt < maxRetries {
-                    // Exponential backoff: 2^attempt * 100ms
+                    let delayNanoseconds = retryDelay(for: attempt)
+                    try await Task.sleep(nanoseconds: delayNanoseconds)
+                    attempt += 1
+                    continue
+                } else {
+                    throw networkError
+                }
+
+            } catch {
+                // SA-12: shouldRetry 에러 전파 (non-URLError)
+                let shouldRetry: Bool
+                do {
+                    shouldRetry = try await pipeline.shouldRetry(request, dueTo: error, attempt: attempt)
+                } catch {
+                    throw error
+                }
+
+                if shouldRetry && attempt < maxRetries {
                     let delayNanoseconds = retryDelay(for: attempt)
                     try await Task.sleep(nanoseconds: delayNanoseconds)
                     attempt += 1
