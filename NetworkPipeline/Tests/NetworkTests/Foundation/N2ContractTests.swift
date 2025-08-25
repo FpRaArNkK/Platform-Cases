@@ -32,7 +32,7 @@ final class N2ContractTests: XCTestCase {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
 
-        let task = RequestTask.requestParameters(parameters: ["key": "value"], encoding: .url)
+        let task = RequestTask.requestParameters(encoding: .url(queryItems: ["key": "value"]))
         let result = try task.configureURLRequest(request)
 
         XCTAssertTrue(result.url?.absoluteString.contains("key=value") == true)
@@ -45,21 +45,22 @@ final class N2ContractTests: XCTestCase {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
 
-        let task = RequestTask.requestParameters(parameters: ["name": "test"], encoding: .json)
+        let body = try JSONSerialization.data(withJSONObject: ["name": "test"])
+        let task = RequestTask.requestParameters(encoding: .json(body: body))
         let result = try task.configureURLRequest(request)
 
         XCTAssertNotNil(result.httpBody)
         XCTAssertEqual(result.value(forHTTPHeaderField: "Content-Type"), "application/json")
     }
 
-    // MARK: - N2-CT-004: F-3 — requestJSONEncodable → JSON body + Content-Type
+    // MARK: - N2-CT-004: F-3 — requestJSONBody → JSON body + Content-Type
 
-    func test_N2_CT_004_jsonEncodable() throws {
+    func test_N2_CT_004_jsonBody() throws {
         struct Payload: Encodable { let id: Int }
         let url = URL(string: "https://example.com/api")!
         let request = URLRequest(url: url)
 
-        let task = RequestTask.requestJSONEncodable(encodable: Payload(id: 1))
+        let task = RequestTask.requestJSONBody(body: try JSONEncoder().encode(Payload(id: 1)))
         let result = try task.configureURLRequest(request)
 
         XCTAssertNotNil(result.httpBody)
@@ -87,12 +88,13 @@ final class N2ContractTests: XCTestCase {
 
         // .url
         var req = URLRequest(url: url)
-        let urlResult = try ParameterEncoding.url.encode(req, with: ["q": "swift"])
+        let urlResult = try ParameterEncoding.url(queryItems: ["q": "swift"]).encode(req)
         XCTAssertTrue(urlResult.url?.query?.contains("q=swift") == true)
 
         // .json
         req = URLRequest(url: url)
-        let jsonResult = try ParameterEncoding.json.encode(req, with: ["q": "swift"])
+        let jsonBody = try JSONSerialization.data(withJSONObject: ["q": "swift"])
+        let jsonResult = try ParameterEncoding.json(body: jsonBody).encode(req)
         XCTAssertNotNil(jsonResult.httpBody)
     }
 

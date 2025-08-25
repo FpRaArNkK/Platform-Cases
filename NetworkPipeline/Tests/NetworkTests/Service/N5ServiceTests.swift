@@ -70,15 +70,11 @@ final class N5ServiceTests: XCTestCase {
     func test_N5_ST_003_retryIntegrationWithBackoff() async throws {
         // Given: StubURLSession that fails 2 times then succeeds
         let stubSession = StubURLSession()
-        var attemptCount = 0
 
         // Mock retry interceptor
         let retryInterceptor = RetryInterceptor(maxRetryCount: 3)
         let pipeline = InterceptorPipeline(interceptors: [retryInterceptor])
         let service = NetworkService(session: stubSession, pipeline: pipeline, decoder: JSONDecoder())
-
-        // Stub: 처음 2번 timeout, 3번째 성공
-        let testData = try JSONEncoder().encode(TestModel(id: 1, name: "Retry"))
 
         // When: timeout 에러로 retry 트리거
         stubSession.stubbedError = URLError(.timedOut)
@@ -123,41 +119,31 @@ final class N5ServiceTests: XCTestCase {
         XCTAssertEqual(spyInterceptor.validateCallCount, 1)
     }
 
-    // MARK: - N5-ST-005: Error wrapping (EncodingError → encodingFailed)
+    // MARK: - N5-ST-005: Error wrapping (DecodingError → NetworkError.decodingError)
 
     func test_N5_ST_005_errorWrapping() async throws {
-        // Given: MockTarget with invalid encoding (will trigger encoding error in RequestTask)
-        struct InvalidEncodingTarget: TargetType {
-            var baseURL: URL { URL(string: "https://api.example.com")! }
-            var path: String { "/test" }
-            var method: HTTPMethod { .post }
-            var task: RequestTask {
-                // This will cause encoding error
-                .requestJSONEncodable(encodable: InvalidEncodable())
-            }
-            var headers: [String: String]? { nil }
-        }
-
-        struct InvalidEncodable: Encodable {
-            func encode(to encoder: Encoder) throws {
-                throw NSError(domain: "TestError", code: 999, userInfo: nil)
-            }
-        }
-
+        // Given: invalid JSON payload
         let stubSession = StubURLSession()
+        stubSession.stubbedData = Data("{\"id\":\"not-int\",\"name\":\"Test\"}".utf8)
+        stubSession.stubbedResponse = HTTPURLResponse(
+            url: URL(string: "https://api.example.com/test")!,
+            statusCode: 200,
+            httpVersion: nil,
+            headerFields: nil
+        )
+
         let pipeline = InterceptorPipeline(interceptors: [])
         let service = NetworkService(session: stubSession, pipeline: pipeline)
 
-        // When: request with invalid encodable
+        // When / Then
         do {
-            _ = try await service.request(InvalidEncodingTarget(), as: TestModel.self)
-            XCTFail("Should throw NetworkError.encodingFailed")
+            _ = try await service.request(MockTarget(), as: TestModel.self)
+            XCTFail("Should throw NetworkError.decodingError")
         } catch let error as NetworkError {
-            // Then: NetworkError.encodingFailed
-            if case .encodingFailed = error {
+            if case .decodingError = error {
                 // Success
             } else {
-                XCTFail("Expected NetworkError.encodingFailed, got \(error)")
+                XCTFail("Expected NetworkError.decodingError, got \(error)")
             }
         } catch {
             XCTFail("Expected NetworkError, got \(error)")
