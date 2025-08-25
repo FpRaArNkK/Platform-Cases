@@ -1,13 +1,13 @@
 import Foundation
 
 /// API 요청 타입을 정의하는 Enum
-public enum RequestTask {
+public enum RequestTask: Sendable {
     /// 단순한 요청 (ex: GET /users)
     case requestPlain
     /// URL 쿼리 또는 JSON 바디 파라미터를 포함한 요청
-    case requestParameters(parameters: [String: Any], encoding: ParameterEncoding)
-    /// Encodable 객체를 JSON으로 변환하여 요청
-    case requestJSONEncodable(encodable: Encodable)
+    case requestParameters(encoding: ParameterEncoding)
+    /// JSON Data를 요청 바디로 전달
+    case requestJSONBody(body: Data)
     /// Multipart 파일 업로드 요청 — Data만 수신 (UIKit 의존 제거)
     case uploadMultipart(jsons: [MultipartJSON], files: [MultipartFile], additionalFields: [String: String])
 
@@ -19,17 +19,17 @@ public enum RequestTask {
         case .requestPlain:
             break
 
-        case .requestParameters(let parameters, let encoding):
-            modified = try encoding.encode(modified, with: parameters)
+        case .requestParameters(let encoding):
+            modified = try encoding.encode(modified)
 
-        case .requestJSONEncodable(let encodable):
-            modified.httpBody = try JSONEncoder().encode(encodable)
+        case .requestJSONBody(let body):
+            modified.httpBody = body
             modified.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
         case let .uploadMultipart(jsonItems, files, additionalFields):
             let boundary = "Boundary-\(UUID().uuidString)"
             modified.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-            modified.httpBody = try buildMultipartBody(
+            modified.httpBody = buildMultipartBody(
                 jsonItems: jsonItems,
                 files: files,
                 additionalFields: additionalFields,
@@ -49,7 +49,7 @@ private extension RequestTask {
         files: [MultipartFile],
         additionalFields: [String: String],
         boundary: String
-    ) throws -> Data {
+    ) -> Data {
         var body = Data()
 
         for (key, value) in additionalFields {
@@ -59,11 +59,10 @@ private extension RequestTask {
         }
 
         for item in jsonItems {
-            let jsonData = try JSONEncoder().encode(item.json)
             body.append(Data("--\(boundary)\r\n".utf8))
             body.append(Data("Content-Disposition: form-data; name=\"\(item.jsonName)\"\r\n".utf8))
             body.append(Data("Content-Type: application/json\r\n\r\n".utf8))
-            body.append(jsonData)
+            body.append(item.data)
             body.append(Data("\r\n".utf8))
         }
 

@@ -1,7 +1,7 @@
 import Foundation
 
 /// 네트워크 요청을 정의하는 프로토콜
-public protocol TargetType {
+public protocol TargetType: Sendable {
     var baseURL: URL { get }
     var path: String { get }
     var method: HTTPMethod { get }

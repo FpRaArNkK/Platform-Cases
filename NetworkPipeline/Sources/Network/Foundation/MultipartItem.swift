@@ -9,7 +9,7 @@ public struct MultipartFile: Sendable {
 }
 
 /// 멀티파트 업로드 JSON을 정의하는 구조체
-public struct MultipartJSON {
+public struct MultipartJSON: Sendable {
     let jsonName: String
-    let json: Encodable
+    let data: Data
 }
