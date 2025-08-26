@@ -5,9 +5,7 @@ public enum RequestTask: Sendable {
     /// 단순한 요청 (ex: GET /users)
     case requestPlain
     /// URL 쿼리 또는 JSON 바디 파라미터를 포함한 요청
-    case requestParameters(encoding: ParameterEncoding)
-    /// JSON Data를 요청 바디로 전달
-    case requestJSONBody(body: Data)
+    case requestParameters(RequestParameters)
     /// Multipart 파일 업로드 요청 — Data만 수신 (UIKit 의존 제거)
     case uploadMultipart(jsons: [MultipartJSON], files: [MultipartFile], additionalFields: [String: String])
 
@@ -19,12 +17,8 @@ public enum RequestTask: Sendable {
         case .requestPlain:
             break
 
-        case .requestParameters(let encoding):
-            modified = try encoding.encode(modified)
-
-        case .requestJSONBody(let body):
-            modified.httpBody = body
-            modified.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        case .requestParameters(let parameters):
+            modified = try parameters.apply(to: modified)
 
         case let .uploadMultipart(jsonItems, files, additionalFields):
             let boundary = "Boundary-\(UUID().uuidString)"
