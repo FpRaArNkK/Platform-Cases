@@ -4,21 +4,21 @@ import Foundation
 public final class NetworkService: NetworkServiceProtocol, Sendable {
     private let session: any URLSessionProtocol
     private let pipeline: InterceptorPipeline
-    private let decoder: JSONDecoder
+    private let decoderFactory: @Sendable () -> JSONDecoder
 
     /// 초기화
     /// - Parameters:
     ///   - session: URLSession 또는 테스트용 Stub (기본값: URLSession.shared)
     ///   - pipeline: Interceptor 파이프라인 (필수 주입)
-    ///   - decoder: JSON 디코더 (기본값: JSONDecoder(setting: .defaultSetting))
+    ///   - decoderFactory: JSON 디코더 팩토리 (기본값: 기본 설정 디코더)
     package init(
         session: any URLSessionProtocol = URLSession.shared,
         pipeline: InterceptorPipeline,
-        decoder: JSONDecoder = JSONDecoder(setting: .defaultSetting)
+        decoderFactory: @escaping @Sendable () -> JSONDecoder = { JSONDecoder(setting: .defaultSetting) }
     ) {
         self.session = session
         self.pipeline = pipeline
-        self.decoder = decoder
+        self.decoderFactory = decoderFactory
     }
 
     /// 네트워크 요청 수행 (5-step flow + retry 통합)
@@ -48,6 +48,7 @@ public final class NetworkService: NetworkServiceProtocol, Sendable {
 
                 // Step 5: Decode — SA-10: DecodingError 래핑
                 do {
+                    let decoder = decoderFactory()
                     let decoded = try decoder.decode(T.self, from: data)
                     return decoded
                 } catch let decodingError as DecodingError {
@@ -116,7 +117,8 @@ public final class NetworkService: NetworkServiceProtocol, Sendable {
         do {
             return try target.task.configureURLRequest(request)
         } catch {
-            throw NetworkError.encodingFailed(error)
+            let failure = EncodingFailure(message: error.localizedDescription)
+            throw NetworkError.encodingFailed(failure)
         }
     }
 
