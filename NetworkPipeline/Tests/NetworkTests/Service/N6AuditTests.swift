@@ -44,7 +44,7 @@ final class N6AuditTests: XCTestCase {
 
         let retryInterceptor = RetryInterceptor(maxRetryCount: 3)
         let pipeline = InterceptorPipeline(interceptors: [retryInterceptor])
-        let service = NetworkService(session: stubSession, pipeline: pipeline, decoder: JSONDecoder())
+        let service = NetworkService(session: stubSession, pipeline: pipeline, decoderFactory: { JSONDecoder() })
 
         // When: request 호출
         let result = try await service.request(MockTarget(), as: TestModel.self)
@@ -63,7 +63,7 @@ final class N6AuditTests: XCTestCase {
         stubSession.stubbedResponse = makeHTTP200()
 
         let pipeline = InterceptorPipeline(interceptors: [])
-        let service = NetworkService(session: stubSession, pipeline: pipeline, decoder: JSONDecoder())
+        let service = NetworkService(session: stubSession, pipeline: pipeline, decoderFactory: { JSONDecoder() })
 
         // When/Then: DecodingError → NetworkError.decodingError
         do {
@@ -88,7 +88,7 @@ final class N6AuditTests: XCTestCase {
         stubSession.stubbedError = URLError(.timedOut)
 
         let pipeline = InterceptorPipeline(interceptors: [])
-        let service = NetworkService(session: stubSession, pipeline: pipeline, decoder: JSONDecoder())
+        let service = NetworkService(session: stubSession, pipeline: pipeline, decoderFactory: { JSONDecoder() })
 
         // When/Then: URLError.timedOut → NetworkError.timeout
         do {

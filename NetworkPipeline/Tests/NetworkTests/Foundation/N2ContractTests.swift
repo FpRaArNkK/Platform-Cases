@@ -25,20 +25,20 @@ final class N2ContractTests: XCTestCase {
         }
     }
 
-    // MARK: - N2-CT-002: F-3 — requestParameters(.url) → query string 인코딩
+    // MARK: - N2-CT-002: F-3 — requestParameters queryItems → query string 인코딩
 
     func test_N2_CT_002_urlEncoding() throws {
         let url = URL(string: "https://example.com/api")!
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
 
-        let task = RequestTask.requestParameters(encoding: .url(queryItems: ["key": "value"]))
+        let task = RequestTask.requestParameters(.queryItems(["key": "value"]))
         let result = try task.configureURLRequest(request)
 
         XCTAssertTrue(result.url?.absoluteString.contains("key=value") == true)
     }
 
-    // MARK: - N2-CT-003: F-3 — requestParameters(.json) → JSON body + Content-Type
+    // MARK: - N2-CT-003: F-3 — requestParameters jsonBody → JSON body + Content-Type
 
     func test_N2_CT_003_jsonEncoding() throws {
         let url = URL(string: "https://example.com/api")!
@@ -46,30 +46,16 @@ final class N2ContractTests: XCTestCase {
         request.httpMethod = "POST"
 
         let body = try JSONSerialization.data(withJSONObject: ["name": "test"])
-        let task = RequestTask.requestParameters(encoding: .json(body: body))
+        let task = RequestTask.requestParameters(.jsonBody(body))
         let result = try task.configureURLRequest(request)
 
         XCTAssertNotNil(result.httpBody)
         XCTAssertEqual(result.value(forHTTPHeaderField: "Content-Type"), "application/json")
     }
 
-    // MARK: - N2-CT-004: F-3 — requestJSONBody → JSON body + Content-Type
+    // MARK: - N2-CT-004: F-3 — uploadMultipart → multipart/form-data
 
-    func test_N2_CT_004_jsonBody() throws {
-        struct Payload: Encodable { let id: Int }
-        let url = URL(string: "https://example.com/api")!
-        let request = URLRequest(url: url)
-
-        let task = RequestTask.requestJSONBody(body: try JSONEncoder().encode(Payload(id: 1)))
-        let result = try task.configureURLRequest(request)
-
-        XCTAssertNotNil(result.httpBody)
-        XCTAssertEqual(result.value(forHTTPHeaderField: "Content-Type"), "application/json")
-    }
-
-    // MARK: - N2-CT-005: F-3 — uploadMultipart → multipart/form-data
-
-    func test_N2_CT_005_uploadMultipart() throws {
+    func test_N2_CT_004_uploadMultipart() throws {
         let url = URL(string: "https://example.com/upload")!
         let request = URLRequest(url: url)
 
@@ -81,26 +67,26 @@ final class N2ContractTests: XCTestCase {
         XCTAssertNotNil(result.httpBody)
     }
 
-    // MARK: - N2-CT-006: F-4 — ParameterEncoding url/json 정확한 인코딩
+    // MARK: - N2-CT-005: F-4 — RequestParameters queryItems/jsonBody 정확한 apply
 
-    func test_N2_CT_006_parameterEncodingCoverage() throws {
+    func test_N2_CT_005_requestParametersApplyCoverage() throws {
         let url = URL(string: "https://example.com")!
 
-        // .url
+        // .queryItems
         var req = URLRequest(url: url)
-        let urlResult = try ParameterEncoding.url(queryItems: ["q": "swift"]).encode(req)
-        XCTAssertTrue(urlResult.url?.query?.contains("q=swift") == true)
+        let queryResult = try RequestParameters.queryItems(["q": "swift"]).apply(to: req)
+        XCTAssertTrue(queryResult.url?.query?.contains("q=swift") == true)
 
-        // .json
+        // .jsonBody
         req = URLRequest(url: url)
         let jsonBody = try JSONSerialization.data(withJSONObject: ["q": "swift"])
-        let jsonResult = try ParameterEncoding.json(body: jsonBody).encode(req)
+        let jsonResult = try RequestParameters.jsonBody(jsonBody).apply(to: req)
         XCTAssertNotNil(jsonResult.httpBody)
     }
 
-    // MARK: - N2-CT-007: F-5 — NetworkError에 isUIToastError 없음
+    // MARK: - N2-CT-006: F-5 — NetworkError에 isUIToastError 없음
 
-    func test_N2_CT_007_networkErrorHasNoUIToastError() {
+    func test_N2_CT_006_networkErrorHasNoUIToastError() {
         let mirror = Mirror(reflecting: NetworkError.notFound(message: nil))
         let propertyNames = mirror.children.map { $0.label ?? "" }
         XCTAssertFalse(propertyNames.contains("isUIToastError"))
@@ -118,9 +104,9 @@ final class N2ContractTests: XCTestCase {
         _ = error
     }
 
-    // MARK: - N2-CT-008: F-5 — NetworkError 에러 분류가 HTTP 상태 코드 기반
+    // MARK: - N2-CT-007: F-5 — NetworkError 에러 분류가 HTTP 상태 코드 기반
 
-    func test_N2_CT_008_networkErrorHTTPClassification() {
+    func test_N2_CT_007_networkErrorHTTPClassification() {
         let cases: [NetworkError] = [
             .badRequest(message: nil),
             .unauthorized(message: nil),

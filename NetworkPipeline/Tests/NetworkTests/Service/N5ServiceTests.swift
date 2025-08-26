@@ -33,7 +33,7 @@ final class N5ServiceTests: XCTestCase {
         )
 
         let pipeline = InterceptorPipeline(interceptors: [])
-        let service = NetworkService(session: stubSession, pipeline: pipeline, decoder: JSONDecoder())
+        let service = NetworkService(session: stubSession, pipeline: pipeline, decoderFactory: { JSONDecoder() })
 
         // When: request 호출
         let result = try await service.request(MockTarget(), as: TestModel.self)
@@ -74,7 +74,7 @@ final class N5ServiceTests: XCTestCase {
         // Mock retry interceptor
         let retryInterceptor = RetryInterceptor(maxRetryCount: 3)
         let pipeline = InterceptorPipeline(interceptors: [retryInterceptor])
-        let service = NetworkService(session: stubSession, pipeline: pipeline, decoder: JSONDecoder())
+        let service = NetworkService(session: stubSession, pipeline: pipeline, decoderFactory: { JSONDecoder() })
 
         // When: timeout 에러로 retry 트리거
         stubSession.stubbedError = URLError(.timedOut)
@@ -109,7 +109,7 @@ final class N5ServiceTests: XCTestCase {
             headerFields: nil
         )
 
-        let service = NetworkService(session: stubSession, pipeline: pipeline, decoder: JSONDecoder())
+        let service = NetworkService(session: stubSession, pipeline: pipeline, decoderFactory: { JSONDecoder() })
 
         // When: request 실행
         _ = try await service.request(MockTarget(), as: TestModel.self)
@@ -182,7 +182,7 @@ final class N5ServiceTests: XCTestCase {
             headerFields: nil
         )
 
-        let service = NetworkService(session: stubSession, pipeline: pipeline, decoder: JSONDecoder())
+        let service = NetworkService(session: stubSession, pipeline: pipeline, decoderFactory: { JSONDecoder() })
 
         // When: request 실행
         let result = try await service.request(MockTarget(), as: TestModel.self)
