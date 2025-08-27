@@ -14,6 +14,12 @@ package struct RetryInterceptor: Interceptor {
         .cannotConnectToHost,
         .notConnectedToInternet
     ]
+    private let retryableServerStatusCodes: Set<Int> = [500, 502, 503, 504]
+    private let retryableMethods: Set<String> = [
+        HTTPMethod.get.rawValue,
+        "HEAD",
+        HTTPMethod.delete.rawValue
+    ]
 
     /// 초기화
     /// - Parameter maxRetryCount: 최대 재시도 횟수 (기본값: 3)
@@ -21,9 +27,8 @@ package struct RetryInterceptor: Interceptor {
         self.maxRetryCount = maxRetryCount
     }
 
-    package func retry(request: URLRequest, dueTo error: Error, attempt: Int) async throws -> Bool {
-        guard let maxRetryCount else { return false }
-        if attempt >= maxRetryCount { return false }
+    package func retry(request: URLRequest, dueTo error: Error, attempt _: Int) async throws -> Bool {
+        guard maxRetryCount != nil else { return false }
 
         // URLError 직접 매칭
         if let urlError = error as? URLError, retryableErrors.contains(urlError.code) {
@@ -35,6 +40,10 @@ package struct RetryInterceptor: Interceptor {
             switch networkError {
             case .timeout, .noInternet:
                 return true
+            case .serverError(let statusCode, _):
+                let method = request.httpMethod?.uppercased() ?? ""
+                return retryableServerStatusCodes.contains(statusCode)
+                    && retryableMethods.contains(method)
             default:
                 return false
             }
