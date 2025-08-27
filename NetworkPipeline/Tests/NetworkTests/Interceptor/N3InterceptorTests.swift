@@ -140,12 +140,6 @@ final class N3InterceptorTests: XCTestCase {
             request: request, dueTo: NSError(domain: "test", code: -1), attempt: 0
         )
         XCTAssertFalse(shouldRetryUnknown)
-
-        // maxRetryCount 초과 → false
-        let shouldRetryExceeded = try await interceptor.retry(
-            request: request, dueTo: URLError(.timedOut), attempt: 3
-        )
-        XCTAssertFalse(shouldRetryExceeded)
     }
 
     // MARK: - N3-IT-008: 동일 타입 dedup 확인

@@ -61,6 +61,11 @@ public final class NetworkService: NetworkServiceProtocol, Sendable {
                 // SA-11: URLError → NetworkError 매핑
                 let networkError = NetworkError.from(urlError: urlError)
 
+                // SA-20: retry cap은 Service 단일 책임
+                if attempt >= maxRetries {
+                    throw networkError
+                }
+
                 // SA-12: shouldRetry 에러 전파
                 let shouldRetry: Bool
                 do {
@@ -69,7 +74,7 @@ public final class NetworkService: NetworkServiceProtocol, Sendable {
                     throw error
                 }
 
-                if shouldRetry && attempt < maxRetries {
+                if shouldRetry {
                     let delayNanoseconds = retryDelay(for: attempt)
                     try await Task.sleep(nanoseconds: delayNanoseconds)
                     attempt += 1
@@ -79,6 +84,11 @@ public final class NetworkService: NetworkServiceProtocol, Sendable {
                 }
 
             } catch {
+                // SA-20: retry cap은 Service 단일 책임
+                if attempt >= maxRetries {
+                    throw error
+                }
+
                 // SA-12: shouldRetry 에러 전파 (non-URLError)
                 let shouldRetry: Bool
                 do {
@@ -87,7 +97,7 @@ public final class NetworkService: NetworkServiceProtocol, Sendable {
                     throw error
                 }
 
-                if shouldRetry && attempt < maxRetries {
+                if shouldRetry {
                     let delayNanoseconds = retryDelay(for: attempt)
                     try await Task.sleep(nanoseconds: delayNanoseconds)
                     attempt += 1
