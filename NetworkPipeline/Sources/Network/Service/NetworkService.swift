@@ -60,51 +60,21 @@ public final class NetworkService: NetworkServiceProtocol, Sendable {
             } catch let urlError as URLError {
                 // SA-11: URLError → NetworkError 매핑
                 let networkError = NetworkError.from(urlError: urlError)
-
-                // SA-20: retry cap은 Service 단일 책임
-                if attempt >= maxRetries {
-                    throw networkError
-                }
-
-                // SA-12: shouldRetry 에러 전파
-                let shouldRetry: Bool
-                do {
-                    shouldRetry = try await pipeline.shouldRetry(request, dueTo: networkError, attempt: attempt)
-                } catch {
-                    throw error
-                }
-
-                if shouldRetry {
-                    let delayNanoseconds = retryDelay(for: attempt)
-                    try await Task.sleep(nanoseconds: delayNanoseconds)
-                    attempt += 1
-                    continue
-                } else {
-                    throw networkError
-                }
-
+                try await attemptRetryOrThrow(
+                    request: request,
+                    dueTo: networkError,
+                    attempt: &attempt,
+                    maxRetries: maxRetries
+                )
+                continue
             } catch {
-                // SA-20: retry cap은 Service 단일 책임
-                if attempt >= maxRetries {
-                    throw error
-                }
-
-                // SA-12: shouldRetry 에러 전파 (non-URLError)
-                let shouldRetry: Bool
-                do {
-                    shouldRetry = try await pipeline.shouldRetry(request, dueTo: error, attempt: attempt)
-                } catch {
-                    throw error
-                }
-
-                if shouldRetry {
-                    let delayNanoseconds = retryDelay(for: attempt)
-                    try await Task.sleep(nanoseconds: delayNanoseconds)
-                    attempt += 1
-                    continue
-                } else {
-                    throw error
-                }
+                try await attemptRetryOrThrow(
+                    request: request,
+                    dueTo: error,
+                    attempt: &attempt,
+                    maxRetries: maxRetries
+                )
+                continue
             }
         }
     }
@@ -136,5 +106,28 @@ public final class NetworkService: NetworkServiceProtocol, Sendable {
     private func retryDelay(for attempt: Int) -> UInt64 {
         let milliseconds = UInt64(100 * (1 << attempt))  // 100 * 2^attempt
         return milliseconds * 1_000_000  // nanoseconds 변환
+    }
+
+    /// retry 실행 또는 즉시 throw를 단일 경로로 고정한다. (SA-12, SA-20)
+    private func attemptRetryOrThrow(
+        request: URLRequest,
+        dueTo error: Error,
+        attempt: inout Int,
+        maxRetries: Int
+    ) async throws {
+        // SA-20: retry cap은 Service 단일 책임
+        if attempt >= maxRetries {
+            throw error
+        }
+
+        // SA-12: shouldRetry 에러 전파
+        let shouldRetry = try await pipeline.shouldRetry(request, dueTo: error, attempt: attempt)
+        if shouldRetry {
+            let delayNanoseconds = retryDelay(for: attempt)
+            try await Task.sleep(nanoseconds: delayNanoseconds)
+            attempt += 1
+        } else {
+            throw error
+        }
     }
 }
