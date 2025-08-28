@@ -9,6 +9,6 @@ public protocol TargetType: Sendable {
     var headers: [String: String]? { get }
 }
 
-extension TargetType {
+public extension TargetType {
     var headers: [String: String]? { nil }
 }

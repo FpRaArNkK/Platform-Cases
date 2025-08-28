@@ -3,8 +3,11 @@ import os.log
 
 /// 네트워크 요청/응답을 로깅하는 인터셉터
 package struct LoggingInterceptor: Interceptor {
-    package let priority: InterceptorPriority = .highest
-    private let logger = Logger()
+    package let priority: InterceptorPriority = .high
+    private let logger = Logger(
+        subsystem: "com.platform.network",
+        category: "LoggingInterceptor"
+    )
 
     package func adapt(request: URLRequest) async throws -> URLRequest {
         logger.log("""
