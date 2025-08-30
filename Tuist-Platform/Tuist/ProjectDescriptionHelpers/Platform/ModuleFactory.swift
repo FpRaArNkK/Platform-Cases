@@ -41,12 +41,12 @@ public enum ModuleFactory {
         // 주 타겟
         let mainTarget = Target.target(
             name: name,
-            destinations: [.iPhone, .iPad],
+            destinations: ProjectConfig.defaultDestinations,
             product: productType.toTuist,
-            bundleId: "io.tuistplatform.core.\(name.lowercased())",
+            bundleId: "\(ProjectConfig.bundleIdPrefix).core.\(name.lowercased())",
             deploymentTargets: deploymentTarget.toTuist,
             infoPlist: finalInfoPlist,
-            sources: ["Sources/**"],
+            sources: ["\(ProjectConfig.sourcesDirectory)/**"],
             resources: resources,
             dependencies: dependencies.map { convertCoreDependency($0) },
             settings: settings
@@ -57,12 +57,12 @@ public enum ModuleFactory {
         if hasTests {
             let testsTarget = Target.target(
                 name: "\(name)Tests",
-                destinations: [.iPhone, .iPad],
+                destinations: ProjectConfig.defaultDestinations,
                 product: .unitTests,
-                bundleId: "io.tuistplatform.core.\(name.lowercased()).tests",
+                bundleId: "\(ProjectConfig.bundleIdPrefix).core.\(name.lowercased()).tests",
                 deploymentTargets: deploymentTarget.toTuist,
                 infoPlist: .default,
-                sources: ["Tests/**"],
+                sources: ["\(ProjectConfig.testsDirectory)/**"],
                 dependencies: [.target(name: name)]
             )
             targets.append(testsTarget)
@@ -72,7 +72,7 @@ public enum ModuleFactory {
         if hasExample {
             let exampleTarget = makeExampleTarget(
                 name: name,
-                bundleIdPrefix: "io.tuistplatform.core",
+                bundleIdPrefix: "\(ProjectConfig.bundleIdPrefix).core",
                 deploymentTarget: deploymentTarget
             )
             targets.append(exampleTarget)
@@ -124,12 +124,12 @@ public enum ModuleFactory {
 
         let mainTarget = Target.target(
             name: name,
-            destinations: [.iPhone, .iPad],
+            destinations: ProjectConfig.defaultDestinations,
             product: productType.toTuist,
-            bundleId: "io.tuistplatform.feature.\(name.lowercased())",
+            bundleId: "\(ProjectConfig.bundleIdPrefix).feature.\(name.lowercased())",
             deploymentTargets: deploymentTarget.toTuist,
             infoPlist: finalInfoPlist,
-            sources: ["Sources/**"],
+            sources: ["\(ProjectConfig.sourcesDirectory)/**"],
             resources: resources,
             dependencies: dependencies.map { convertFeatureDependency($0) },
             settings: settings
@@ -139,12 +139,12 @@ public enum ModuleFactory {
         if hasTests {
             let testsTarget = Target.target(
                 name: "\(name)Tests",
-                destinations: [.iPhone, .iPad],
+                destinations: ProjectConfig.defaultDestinations,
                 product: .unitTests,
-                bundleId: "io.tuistplatform.feature.\(name.lowercased()).tests",
+                bundleId: "\(ProjectConfig.bundleIdPrefix).feature.\(name.lowercased()).tests",
                 deploymentTargets: deploymentTarget.toTuist,
                 infoPlist: .default,
-                sources: ["Tests/**"],
+                sources: ["\(ProjectConfig.testsDirectory)/**"],
                 dependencies: [.target(name: name)]
             )
             targets.append(testsTarget)
@@ -154,7 +154,7 @@ public enum ModuleFactory {
         if hasExample {
             let exampleTarget = makeExampleTarget(
                 name: name,
-                bundleIdPrefix: "io.tuistplatform.feature",
+                bundleIdPrefix: "\(ProjectConfig.bundleIdPrefix).feature",
                 deploymentTarget: deploymentTarget
             )
             targets.append(exampleTarget)
@@ -199,13 +199,13 @@ public enum ModuleFactory {
     ) -> Target {
         return Target.target(
             name: "\(name)Example",
-            destinations: [.iPhone, .iPad],
+            destinations: ProjectConfig.defaultDestinations,
             product: .app,
             bundleId: "\(bundleIdPrefix).\(name.lowercased()).example",
             deploymentTargets: deploymentTarget.toTuist,
             infoPlist: .default,
-            sources: ["Examples/Sources/**"],
-            resources: ["Examples/Resources/**"],
+            sources: ["\(ProjectConfig.examplesSourcesDirectory)/**"],
+            resources: ["\(ProjectConfig.examplesResourcesDirectory)/**"],
             dependencies: [.target(name: name)]
         )
     }
@@ -215,7 +215,7 @@ public enum ModuleFactory {
         case .coreAtPath(name: let name, path: let path):
             return .project(target: name, path: .relativeToRoot("\(path)/\(name)"))
         case .core(let name):
-            return .project(target: name, path: .relativeToRoot("Modules/\(name)"))
+            return .project(target: name, path: .relativeToRoot("\(ProjectConfig.modulesRoot)/\(name)"))
         case .external(let name):
             return .external(name: name)
         }
@@ -226,7 +226,7 @@ public enum ModuleFactory {
         case .coreAtPath(name: let name, path: let path):
             return .project(target: name, path: .relativeToRoot("\(path)/\(name)"))
         case .core(let name):
-            return .project(target: name, path: .relativeToRoot("Modules/\(name)"))
+            return .project(target: name, path: .relativeToRoot("\(ProjectConfig.modulesRoot)/\(name)"))
         case .external(let name):
             return .external(name: name)
         }
