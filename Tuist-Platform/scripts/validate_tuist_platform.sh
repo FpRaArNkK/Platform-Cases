@@ -159,8 +159,7 @@ echo "[Layer 8] Policy enforcement (Factory + Prefix)..."
 for f in Modules/*/Project.swift Modules/*/*/Project.swift; do
     [ -f "$f" ] || continue
 
-    # 예외: Shared/, SmokeTest
-    [[ "$f" == Modules/Shared/* ]] && continue
+    # 예외: SmokeTest
     [[ "$f" == *SmokeTest* ]] && continue
 
     dir_name=$(basename "$(dirname "$f")")
@@ -224,8 +223,7 @@ echo "[Layer 10] Dependency Source Policy..."
 for f in Modules/*/Project.swift Modules/*/*/Project.swift; do
     [ -f "$f" ] || continue
 
-    # 예외: Shared/, SmokeTest
-    [[ "$f" == Modules/Shared/* ]] && continue
+    # 예외: SmokeTest
     [[ "$f" == *SmokeTest* ]] && continue
 
     # Core/Feature Factory 모듈만 검사

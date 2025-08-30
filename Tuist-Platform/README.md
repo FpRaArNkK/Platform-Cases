@@ -313,11 +313,11 @@ ModuleFactory.makeFeature(
 
 **참조**: [Decision Record 005 - Build Settings 화이트리스트](../../Docs/Tuist/Decisions/005-build-settings-whitelist.md)
 
-### TestSupport 공유 모듈 (M5)
+### CoreTestSupport 공유 모듈 (M5)
 
 테스트 코드에서 공통으로 사용하는 Mock 객체와 Helper 함수를 제공하는 공유 모듈입니다.
 
-**위치**: `Modules/Shared/TestSupport`
+**위치**: `Modules/CoreTestSupport`
 
 **제공 기능**:
 - `TestHelper`: 테스트용 유틸리티 함수
@@ -327,12 +327,12 @@ ModuleFactory.makeFeature(
 
 **사용 방법**:
 
-Tests 타겟에서 TestSupport를 import하여 사용합니다.
+Tests 타겟에서 CoreTestSupport를 import하여 사용합니다.
 
 ```swift
 import XCTest
 @testable import CoreKit
-import TestSupport
+import CoreTestSupport
 
 final class CoreKitTests: XCTestCase {
     func testWithMock() {
@@ -369,7 +369,7 @@ let project = ModuleFactory.makeCore(
 의존성도 `Project.swift` 인라인 배열이 아니라 `Dependencies.*`를 통해 선언합니다.
 
 **주의사항**:
-- TestSupport는 **Tests 타겟에서만** 사용해야 합니다
+- CoreTestSupport는 **Tests 타겟에서만** 사용해야 합니다
 - Production 코드(`Sources`)에서는 절대 import하지 마세요
 
 ### 순환 의존성 검증 (M7)
