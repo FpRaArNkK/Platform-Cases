@@ -11,6 +11,7 @@ public enum ModuleFactory {
     ///   - hasTests: Tests 타겟 포함 여부 (기본값: false)
     ///   - testDependencies: Tests 타겟 추가 의존성 (기본값: [])
     ///   - hasExample: Example 타겟 포함 여부 (기본값: false)
+    ///   - exampleDependencies: Example 타겟 추가 의존성 (기본값: [])
     ///   - overrides: 오버라이드할 Build Settings (화이트리스트만 허용)
     ///   - infoPlist: 커스텀 Info.plist 설정 (baseInfoPlist와 병합됨)
     ///   - resources: 리소스 파일 경로 (리소스 사용 시 productType은 .framework 필요)
@@ -23,6 +24,7 @@ public enum ModuleFactory {
         hasTests: Bool = false,
         testDependencies: [CoreDependency] = [],
         hasExample: Bool = false,
+        exampleDependencies: [CoreDependency] = [],
         overrides: [OverridableSettings: SettingValue] = [:],
         infoPlist: [String: Plist.Value]? = nil,
         resources: ResourceFileElements? = nil
@@ -75,7 +77,8 @@ public enum ModuleFactory {
             let exampleTarget = makeExampleTarget(
                 name: name,
                 bundleIdPrefix: "\(ProjectConfig.bundleIdPrefix).core",
-                deploymentTarget: deploymentTarget
+                deploymentTarget: deploymentTarget,
+                dependencies: exampleDependencies.map { convertCoreDependency($0) }
             )
             targets.append(exampleTarget)
         }
@@ -97,6 +100,7 @@ public enum ModuleFactory {
     ///   - hasTests: Tests 타겟 포함 여부 (기본값: false)
     ///   - testDependencies: Tests 타겟 추가 의존성 (기본값: [])
     ///   - hasExample: Example 타겟 포함 여부 (기본값: false)
+    ///   - exampleDependencies: Example 타겟 추가 의존성 (기본값: [])
     ///   - overrides: 오버라이드할 Build Settings (화이트리스트만 허용)
     ///   - infoPlist: 커스텀 Info.plist 설정 (baseInfoPlist와 병합됨)
     ///   - resources: 리소스 파일 경로 (리소스 사용 시 productType은 .framework 필요)
@@ -109,6 +113,7 @@ public enum ModuleFactory {
         hasTests: Bool = false,
         testDependencies: [FeatureDependency] = [],
         hasExample: Bool = false,
+        exampleDependencies: [FeatureDependency] = [],
         overrides: [OverridableSettings: SettingValue] = [:],
         infoPlist: [String: Plist.Value]? = nil,
         resources: ResourceFileElements? = nil
@@ -159,7 +164,8 @@ public enum ModuleFactory {
             let exampleTarget = makeExampleTarget(
                 name: name,
                 bundleIdPrefix: "\(ProjectConfig.bundleIdPrefix).feature",
-                deploymentTarget: deploymentTarget
+                deploymentTarget: deploymentTarget,
+                dependencies: exampleDependencies.map { convertFeatureDependency($0) }
             )
             targets.append(exampleTarget)
         }
@@ -199,7 +205,8 @@ public enum ModuleFactory {
     private static func makeExampleTarget(
         name: String,
         bundleIdPrefix: String,
-        deploymentTarget: ModuleDeploymentTarget
+        deploymentTarget: ModuleDeploymentTarget,
+        dependencies: [TargetDependency] = []
     ) -> Target {
         return Target.target(
             name: "\(name)Example",
@@ -210,7 +217,7 @@ public enum ModuleFactory {
             infoPlist: .default,
             sources: ["\(ProjectConfig.examplesSourcesDirectory)/**"],
             resources: ["\(ProjectConfig.examplesResourcesDirectory)/**"],
-            dependencies: [.target(name: name)]
+            dependencies: [.target(name: name)] + dependencies
         )
     }
 
