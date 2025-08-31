@@ -47,6 +47,7 @@ mise exec -- tuist version
 - [VALIDATION](Docs/VALIDATION.md)
 - [DESIGN](Docs/DESIGN.md)
 - [MODULE_CLASSIFICATION](Docs/MODULE_CLASSIFICATION.md)
+- [APP_MODULE_POLICY](Docs/APP_MODULE_POLICY.md)
 
 ---
 
