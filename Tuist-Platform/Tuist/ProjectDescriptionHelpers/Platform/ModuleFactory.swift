@@ -9,6 +9,7 @@ public enum ModuleFactory {
     ///   - productType: 제품 타입 (기본값: .staticFramework)
     ///   - deploymentTarget: 배포 타겟 (기본값: .iOS16)
     ///   - hasTests: Tests 타겟 포함 여부 (기본값: false)
+    ///   - testDependencies: Tests 타겟 추가 의존성 (기본값: [])
     ///   - hasExample: Example 타겟 포함 여부 (기본값: false)
     ///   - overrides: 오버라이드할 Build Settings (화이트리스트만 허용)
     ///   - infoPlist: 커스텀 Info.plist 설정 (baseInfoPlist와 병합됨)
@@ -20,6 +21,7 @@ public enum ModuleFactory {
         productType: ModuleProductType = .staticFramework,
         deploymentTarget: ModuleDeploymentTarget = .iOS16,
         hasTests: Bool = false,
+        testDependencies: [CoreDependency] = [],
         hasExample: Bool = false,
         overrides: [OverridableSettings: SettingValue] = [:],
         infoPlist: [String: Plist.Value]? = nil,
@@ -63,7 +65,7 @@ public enum ModuleFactory {
                 deploymentTargets: deploymentTarget.toTuist,
                 infoPlist: .default,
                 sources: ["\(ProjectConfig.testsDirectory)/**"],
-                dependencies: [.target(name: name)]
+                dependencies: [.target(name: name)] + testDependencies.map { convertCoreDependency($0) }
             )
             targets.append(testsTarget)
         }
@@ -93,6 +95,7 @@ public enum ModuleFactory {
     ///   - productType: 제품 타입 (기본값: .staticFramework)
     ///   - deploymentTarget: 배포 타겟 (기본값: .iOS16)
     ///   - hasTests: Tests 타겟 포함 여부 (기본값: false)
+    ///   - testDependencies: Tests 타겟 추가 의존성 (기본값: [])
     ///   - hasExample: Example 타겟 포함 여부 (기본값: false)
     ///   - overrides: 오버라이드할 Build Settings (화이트리스트만 허용)
     ///   - infoPlist: 커스텀 Info.plist 설정 (baseInfoPlist와 병합됨)
@@ -104,6 +107,7 @@ public enum ModuleFactory {
         productType: ModuleProductType = .staticFramework,
         deploymentTarget: ModuleDeploymentTarget = .iOS16,
         hasTests: Bool = false,
+        testDependencies: [FeatureDependency] = [],
         hasExample: Bool = false,
         overrides: [OverridableSettings: SettingValue] = [:],
         infoPlist: [String: Plist.Value]? = nil,
@@ -145,7 +149,7 @@ public enum ModuleFactory {
                 deploymentTargets: deploymentTarget.toTuist,
                 infoPlist: .default,
                 sources: ["\(ProjectConfig.testsDirectory)/**"],
-                dependencies: [.target(name: name)]
+                dependencies: [.target(name: name)] + testDependencies.map { convertFeatureDependency($0) }
             )
             targets.append(testsTarget)
         }
