@@ -1,12 +1,11 @@
-# APP MODULE POLICY (M20 MC1/MC2)
+# APP MODULE POLICY
 
-- Status: Accepted (Scope 3.2 설계 기준)
+- Status: Accepted
 - Owner: Tuist Track
-- Last Updated: 2026-02-08
 
 ## 1) Context
 
-Cycle 3 Scope 3.2에서 App 조립 레이어(`AppDependency`, `ModuleFactory.makeApp`)를 도입하려고 한다.
+App 조립 레이어(`AppDependency`, `ModuleFactory.makeApp`)를 도입할 때의 정책 기준을 정의한다.
 기존 정책은 Core/Feature 경계에 집중되어 있어, App 레이어를 추가할 때 허용/금지 경계와 validate 확장 기준을 먼저 고정할 필요가 있다.
 
 ## 2) Decision Criteria
@@ -65,7 +64,7 @@ Layer 확장 기준은 아래와 같다.
 
 - Gain:
   - App 조립 규칙을 코드/검증 정책으로 확장할 기준이 명확해진다.
-  - Scope 3.2 후반 구현에서 재논의 비용을 줄인다.
+  - 구현 단계에서 재논의 비용을 줄인다.
 
 - Cost:
   - validate 레이어 규칙이 늘어나 스크립트 복잡도가 증가한다.
@@ -73,10 +72,10 @@ Layer 확장 기준은 아래와 같다.
 
 ## 6) Deferred (Not Decided Yet)
 
-아래 항목은 Scope 3.2 후반 구현 단계에서 확정한다.
+아래 항목은 후속 구현 단계에서 확정한다.
 
 - `makeApp` 세부 파라미터(`hasTests`, resources 허용 범위, scheme 정책)
 - App용 template/scaffold 확장 시점
 - App 검증을 shell에서 유지할지 Swift validator로 이관할지
 
-This is a guess. 위 Deferred는 구현 난이도에 따라 Scope 3.3로 이월될 수 있다.
+This is a guess. 위 Deferred 항목은 구현 난이도에 따라 후속 단계로 이월될 수 있다.
