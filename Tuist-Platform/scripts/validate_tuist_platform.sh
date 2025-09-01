@@ -110,7 +110,12 @@ echo "✅ Layer 4 passed"
 # Layer 5: Dependency Direction Check
 echo ""
 echo "[Layer 5] Checking dependency direction enforcement..."
-if grep -q "case feature" Tuist/ProjectDescriptionHelpers/Platform/Dependency.swift; then
+if awk '
+    /public enum FeatureDependency/ { in_feature = 1; next }
+    in_feature && /^}/ { in_feature = 0 }
+    in_feature && /case feature/ { found = 1 }
+    END { exit(found ? 0 : 1) }
+' Tuist/ProjectDescriptionHelpers/Platform/Dependency.swift; then
     echo "❌ FeatureDependency should not have .feature() case"
     exit 5
 fi
@@ -167,7 +172,7 @@ for f in Modules/*/Project.swift Modules/*/*/Project.swift; do
     # Factory 우회 검사
     if grep -q "= Project(" "$f" && ! grep -q "ModuleFactory\." "$f"; then
         echo "❌ Factory bypass detected: $f"
-        echo "   All modules must use ModuleFactory.makeCore() or ModuleFactory.makeFeature()"
+        echo "   All modules must use ModuleFactory.makeCore()/makeFeature()/makeApp()"
         exit 8
     fi
 
@@ -182,11 +187,17 @@ for f in Modules/*/Project.swift Modules/*/*/Project.swift; do
         echo "❌ Prefix violation: $dir_name uses makeFeature but name doesn't start with 'Feature'"
         exit 8
     fi
+
+    # Prefix 검사 (makeApp)
+    if grep -q "makeApp(" "$f" && [[ ! "$dir_name" =~ ^App ]]; then
+        echo "❌ Prefix violation: $dir_name uses makeApp but name doesn't start with 'App'"
+        exit 8
+    fi
 done
 
 echo "✅ Layer 8 passed"
 
-# Layer 9: Dependency Target Validation (.core prefix)
+# Layer 9: Dependency Target Validation (.core/.feature prefix)
 echo ""
 echo "[Layer 9] Dependency target validation..."
 
@@ -212,6 +223,26 @@ for dep_file in Tuist/ProjectDescriptionHelpers/Team/Dependencies*.swift; do
             exit 9
         fi
     done || exit $?
+
+    # 주석 제외 후 .feature("...") 인자 추출
+    grep -v '^\s*//' "$dep_file" | grep -oE '\.feature\("[^"]+"\)' | while read -r match; do
+        module_name=$(echo "$match" | sed 's/\.feature("\(.*\)")/\1/')
+        if [[ ! "$module_name" =~ ^Feature ]]; then
+            echo "❌ Invalid .feature() target: \"$module_name\" in $dep_file"
+            echo "   .feature() must reference a Feature-prefixed module"
+            exit 9
+        fi
+    done || exit $?
+
+    # 주석 제외 후 .feature(name: "...", path: "...") name 인자 추출
+    grep -v '^\s*//' "$dep_file" | grep -oE '\.feature\(name:[[:space:]]*"[^"]+"' | while read -r match; do
+        module_name=$(echo "$match" | sed 's/.*\.feature(name:[[:space:]]*"\([^"]*\)".*/\1/')
+        if [[ ! "$module_name" =~ ^Feature ]]; then
+            echo "❌ Invalid .feature(name:) target: \"$module_name\" in $dep_file"
+            echo "   .feature(name:, path:) must reference a Feature-prefixed module"
+            exit 9
+        fi
+    done || exit $?
 done
 
 echo "✅ Layer 9 passed"
@@ -226,8 +257,8 @@ for f in Modules/*/Project.swift Modules/*/*/Project.swift; do
     # 예외: SmokeTest
     [[ "$f" == *SmokeTest* ]] && continue
 
-    # Core/Feature Factory 모듈만 검사
-    if ! grep -q "makeCore(\|makeFeature(" "$f"; then
+    # Core/Feature/App Factory 모듈만 검사
+    if ! grep -q "makeCore(\|makeFeature(\|makeApp(" "$f"; then
         continue
     fi
 
