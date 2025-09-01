@@ -178,6 +178,36 @@ public enum ModuleFactory {
         )
     }
 
+    /// App 모듈 생성
+    /// - Parameters:
+    ///   - name: 모듈 이름 (예: "AppMain")
+    ///   - dependencies: 의존성 목록 (AppDependency만)
+    ///   - deploymentTarget: 배포 타겟 (기본값: .iOS16)
+    /// - Returns: Project
+    public static func makeApp(
+        name: String,
+        dependencies: [AppDependency] = [],
+        deploymentTarget: ModuleDeploymentTarget = .iOS16
+    ) -> Project {
+        let appTarget = Target.target(
+            name: name,
+            destinations: ProjectConfig.defaultDestinations,
+            product: .app,
+            bundleId: "\(ProjectConfig.bundleIdPrefix).app.\(name.lowercased())",
+            deploymentTargets: deploymentTarget.toTuist,
+            infoPlist: .default,
+            sources: ["\(ProjectConfig.sourcesDirectory)/**"],
+            dependencies: dependencies.map { convertAppDependency($0) }
+        )
+
+        return Project(
+            name: name,
+            options: .options(automaticSchemesOptions: .disabled),
+            targets: [appTarget],
+            schemes: [makeScheme(name: name, hasTests: false, hasExample: false)]
+        )
+    }
+
     // MARK: - Private Helpers
 
     /// Scheme 생성 헬퍼
@@ -237,6 +267,21 @@ public enum ModuleFactory {
         case .coreAtPath(name: let name, path: let path):
             return .project(target: name, path: .relativeToRoot("\(path)/\(name)"))
         case .core(let name):
+            return .project(target: name, path: .relativeToRoot("\(ProjectConfig.modulesRoot)/\(name)"))
+        case .external(let name):
+            return .external(name: name)
+        }
+    }
+
+    private static func convertAppDependency(_ dep: AppDependency) -> TargetDependency {
+        switch dep {
+        case .coreAtPath(name: let name, path: let path):
+            return .project(target: name, path: .relativeToRoot("\(path)/\(name)"))
+        case .core(let name):
+            return .project(target: name, path: .relativeToRoot("\(ProjectConfig.modulesRoot)/\(name)"))
+        case .featureAtPath(name: let name, path: let path):
+            return .project(target: name, path: .relativeToRoot("\(path)/\(name)"))
+        case .feature(let name):
             return .project(target: name, path: .relativeToRoot("\(ProjectConfig.modulesRoot)/\(name)"))
         case .external(let name):
             return .external(name: name)
