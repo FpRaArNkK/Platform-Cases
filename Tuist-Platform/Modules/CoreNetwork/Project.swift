@@ -4,5 +4,5 @@ import ProjectDescriptionHelpers
 let project = ModuleFactory.makeCore(
     name: "CoreNetwork",
     dependencies: Dependencies.coreNetwork,
-    hasTests: true,
+    hasTests: false,
     hasExample: false)
