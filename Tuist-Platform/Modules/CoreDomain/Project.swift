@@ -2,8 +2,7 @@ import ProjectDescription
 import ProjectDescriptionHelpers
 
 let project = ModuleFactory.makeCore(
-    name: "CoreKit",
-    dependencies: Dependencies.coreKit,
+    name: "CoreDomain",
+    dependencies: Dependencies.coreDomain,
     hasTests: true,
-    hasExample: true
-)
+    hasExample: false)
