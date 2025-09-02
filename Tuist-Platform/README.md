@@ -9,6 +9,12 @@ Tuist `ProjectDescriptionHelpers` 래퍼 시스템.
 - 정책 통합
 - 검증 자동화
 
+## 프로젝트 성격
+
+- 이 프로젝트는 앱 완성본이 아니라, 팀이 앱 프로젝트를 안정적으로 구성하기 위한 Tuist 플랫폼 기준선입니다.
+- 현재 모듈은 정책/검증 파이프라인을 증명하기 위한 스켈레톤 성격이며, 실사용 화면/로직은 후속 `SampleApp`에서 확장합니다.
+- `SampleApp`은 `Network`, `ImagePipeline`, `ObservabilityKit` 같은 실모듈을 연결하는 통합 예제로 발전시킵니다.
+
 ## 구조
 
 ```
@@ -102,7 +108,7 @@ xcodebuild -scheme MyCoreModule build
 
 ### 예시 모듈
 
-- `Modules/CoreKit/` - Core 모듈 예시
+- `Modules/CoreDomain/` - Core 모듈 예시
 - `Modules/FeatureHome/` - Feature 모듈 예시
 
 ---
@@ -187,7 +193,7 @@ let project = ModuleFactory.makeFeature(
 let project = ModuleFactory.makeFeature(
     name: "FeatureHome",
     dependencies: [
-        .core("CoreKit")
+        .core("CoreDomain")
     ]
 )
 ```
@@ -198,7 +204,7 @@ let project = ModuleFactory.makeFeature(
 ```swift
 extension Dependencies {
     public static let featureProfile: [FeatureDependency] = [
-        .core("CoreKit"),
+        .core("CoreDomain"),
         .core("CoreNetwork")
     ]
 }
@@ -274,7 +280,7 @@ xcodebuild -project MyModule.xcodeproj -target MyModuleExample \
   build
 ```
 
-**사용 예시**: [Modules/CoreKit/](Modules/CoreKit/)
+**사용 예시**: [Modules/CoreDomain/](Modules/CoreDomain/)
 
 ### Build Settings 오버라이드 (M6)
 
@@ -301,7 +307,7 @@ ModuleFactory.makeCore(
 ```swift
 ModuleFactory.makeFeature(
     name: "MyFeature",
-    dependencies: [.core("CoreKit")],
+    dependencies: [.core("CoreDomain")],
     overrides: [
         .strictConcurrency: "complete",
         .preprocessorMacros: "DEBUG=1"
@@ -333,10 +339,10 @@ Tests 타겟에서 CoreTestSupport를 import하여 사용합니다.
 
 ```swift
 import XCTest
-@testable import CoreKit
+@testable import CoreDomain
 import CoreTestSupport
 
-final class CoreKitTests: XCTestCase {
+final class CoreDomainTests: XCTestCase {
     func testWithMock() {
         let mock = MockCoreComponent()
         let result = mock.performAction(input: "test")
@@ -361,7 +367,7 @@ import ProjectDescription
 import ProjectDescriptionHelpers
 
 let project = ModuleFactory.makeCore(
-    name: "CoreKit",
+    name: "CoreDomain",
     dependencies: Dependencies.coreKit,
     hasTests: true,
     hasExample: true
@@ -421,7 +427,7 @@ export VALIDATION_DESTINATION='platform=iOS Simulator,name=iPhone 14 Pro,OS=16.0
 ❌ Cyclic dependency detected!
 tsort output:
   tsort: cycle in data
-  tsort: CoreKit
+  tsort: CoreDomain
   tsort: CoreNetwork
 ```
 
@@ -464,7 +470,7 @@ ModuleFactory.makeCore(
 ```swift
 ModuleFactory.makeFeature(
     name: "MyFeature",
-    dependencies: [.core("CoreKit")],
+    dependencies: [.core("CoreDomain")],
     infoPlist: [
         "NSCameraUsageDescription": "카메라 권한이 필요합니다",
         "NSPhotoLibraryUsageDescription": "사진 라이브러리 접근이 필요합니다"
