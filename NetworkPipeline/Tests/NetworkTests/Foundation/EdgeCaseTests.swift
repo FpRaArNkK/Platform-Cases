@@ -1,7 +1,7 @@
 import XCTest
 @testable import Network
 
-final class N10EdgeCaseTests: XCTestCase {
+final class EdgeCaseTests: XCTestCase {
 
     // MARK: - Helpers
 

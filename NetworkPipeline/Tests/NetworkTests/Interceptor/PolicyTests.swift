@@ -1,7 +1,7 @@
 import XCTest
 @testable import Network
 
-final class N10PolicyTests: XCTestCase {
+final class PolicyTests: XCTestCase {
 
     // MARK: - Helpers
 

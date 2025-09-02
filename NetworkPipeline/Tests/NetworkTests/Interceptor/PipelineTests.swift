@@ -6,7 +6,7 @@ import XCTest
 /// Pipeline Policy Tests (N4-PT-001~006): 정렬/실행/short-circuit/Sendable
 /// Edge Case Tests (N4-PT-EDGE-001~003): CachingInterceptor/LoggingInterceptor/ResponseValidator
 /// Negative Test (N4-FT-NEG-001): ProgressIndicator 없이 Pipeline 전체 동작
-final class N4PipelineTests: XCTestCase {
+final class PipelineTests: XCTestCase {
     override func setUp() {
         super.setUp()
         // SpyInterceptor 호출 순서 초기화 (테스트 간 오염 방지)

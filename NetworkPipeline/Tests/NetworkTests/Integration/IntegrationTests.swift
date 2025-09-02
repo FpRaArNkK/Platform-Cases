@@ -1,7 +1,7 @@
 import XCTest
 @testable import Network
 
-final class N8IntegrationTests: XCTestCase {
+final class IntegrationTests: XCTestCase {
 
     // MARK: - N8-EF-001: EncodingFailure integration test
 

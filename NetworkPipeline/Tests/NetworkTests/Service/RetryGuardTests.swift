@@ -1,7 +1,7 @@
 import XCTest
 @testable import Network
 
-final class N9RetryGuardTests: XCTestCase {
+final class RetryGuardTests: XCTestCase {
 
     struct MockTarget: TargetType {
         var baseURL: URL { URL(string: "https://api.example.com")! }

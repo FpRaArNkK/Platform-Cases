@@ -1,7 +1,7 @@
 import XCTest
 @testable import Network
 
-final class N5ServiceTests: XCTestCase {
+final class ServiceTests: XCTestCase {
 
     // MARK: - Test Helpers
 

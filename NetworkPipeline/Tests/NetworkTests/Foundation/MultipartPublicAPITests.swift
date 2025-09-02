@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 import Network
 
-final class N9MultipartPublicAPITests: XCTestCase {
+final class MultipartPublicAPITests: XCTestCase {
 
     // MARK: - N9-MP-001
 

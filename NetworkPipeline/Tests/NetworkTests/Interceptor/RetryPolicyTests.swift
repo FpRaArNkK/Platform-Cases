@@ -1,7 +1,7 @@
 import XCTest
 @testable import Network
 
-final class N9RetryPolicyTests: XCTestCase {
+final class RetryPolicyTests: XCTestCase {
 
     // MARK: - Helpers
 

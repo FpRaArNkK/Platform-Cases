@@ -1,7 +1,7 @@
 import XCTest
 @testable import Network
 
-final class N7SendableTests: XCTestCase {
+final class SendableTests: XCTestCase {
 
     // MARK: - N7-SS-001: RequestParameters.queryItems apply 정상 동작
 

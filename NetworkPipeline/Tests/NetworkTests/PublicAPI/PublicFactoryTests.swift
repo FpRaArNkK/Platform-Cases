@@ -1,7 +1,7 @@
 import XCTest
 import Network
 
-final class N11PublicFactoryTests: XCTestCase {
+final class PublicFactoryTests: XCTestCase {
 
     // MARK: - N11-PUB-001: public-only import으로 Service 생성 가능
 

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Network
 
-final class N10ErrorFactoryTests: XCTestCase {
+final class ErrorFactoryTests: XCTestCase {
 
     // MARK: - N10-EF-001: TG-2
 

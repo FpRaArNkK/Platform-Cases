@@ -1,7 +1,7 @@
 import XCTest
 @testable import Network
 
-final class N2ContractTests: XCTestCase {
+final class ContractTests: XCTestCase {
 
     // MARK: - N2-CT-001: F-2 — Foundation 소스에 import UIKit 없음
 

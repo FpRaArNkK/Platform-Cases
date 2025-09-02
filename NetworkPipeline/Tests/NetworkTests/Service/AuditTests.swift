@@ -2,7 +2,7 @@ import XCTest
 @testable import Network
 
 /// N6 Senior Audit 보강 테스트 (SA-10~14, SA-16, TG-1, TG-5)
-final class N6AuditTests: XCTestCase {
+final class AuditTests: XCTestCase {
 
     // MARK: - Test Helpers
 

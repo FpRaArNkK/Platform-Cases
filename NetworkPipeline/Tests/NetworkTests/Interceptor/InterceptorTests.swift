@@ -1,7 +1,7 @@
 import XCTest
 @testable import Network
 
-final class N3InterceptorTests: XCTestCase {
+final class InterceptorTests: XCTestCase {
 
     // MARK: - N3-IT-001: Interceptor default 구현
     // I-1: adapt passthrough, validate no-op, retry false
