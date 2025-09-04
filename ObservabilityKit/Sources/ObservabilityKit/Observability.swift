@@ -236,6 +236,10 @@ public actor Observability {
         guard !event.category.isEmpty else {
             throw Failure.invalidField("category")
         }
+
+        if event.kind == .metric {
+            try validateMetricEvent(event)
+        }
     }
 
     private func validateName(_ name: String) throws {
@@ -273,5 +277,24 @@ public actor Observability {
         }
 
         return sanitized
+    }
+
+    private func validateMetricEvent(_ event: ObservabilityEvent) throws {
+        let isDurationMetric = event.name.hasSuffix("_ms")
+        let duration = event.durationMS
+
+        if isDurationMetric {
+            guard let duration else {
+                throw Failure.invalidField("durationMS.required")
+            }
+            guard duration >= 0 else {
+                throw Failure.invalidField("durationMS.negative")
+            }
+            return
+        }
+
+        guard duration == nil else {
+            throw Failure.invalidField("durationMS.unexpected")
+        }
     }
 }
