@@ -3,9 +3,9 @@ import Network
 
 final class PublicFactoryTests: XCTestCase {
 
-    // MARK: - N11-PUB-001: public-only import으로 Service 생성 가능
+    // MARK: - PUB-001: public-only import으로 Service 생성 가능
 
-    func test_N11_PUB_001_factoryBuildsService_withoutTestableImport() {
+    func test_PUB_001_factoryBuildsService_withoutTestableImport() {
         // Given: public factory + debug configuration
         let factory = NetworkServiceFactory()
         let config = NetworkServiceFactory.Configuration.debug(

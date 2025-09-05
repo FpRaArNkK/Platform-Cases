@@ -3,9 +3,9 @@ import XCTest
 
 final class SendableTests: XCTestCase {
 
-    // MARK: - N7-SS-001: RequestParameters.queryItems apply 정상 동작
+    // MARK: - SS-001: RequestParameters.queryItems apply 정상 동작
 
-    func test_N7_SS_001_urlEncodingWithQueryItems() throws {
+    func test_SS_001_urlEncodingWithQueryItems() throws {
         let url = URL(string: "https://example.com/api")!
         let request = URLRequest(url: url)
         let parameters = RequestParameters.queryItems(["key": "value"])
@@ -15,9 +15,9 @@ final class SendableTests: XCTestCase {
         XCTAssertTrue(result.url?.absoluteString.contains("key=value") == true)
     }
 
-    // MARK: - N7-SS-002: RequestParameters.jsonBody apply 정상 동작
+    // MARK: - SS-002: RequestParameters.jsonBody apply 정상 동작
 
-    func test_N7_SS_002_jsonEncodingWithDataBody() throws {
+    func test_SS_002_jsonEncodingWithDataBody() throws {
         let url = URL(string: "https://example.com/api")!
         let request = URLRequest(url: url)
         let body = Data("{\"name\":\"test\"}".utf8)
@@ -29,9 +29,9 @@ final class SendableTests: XCTestCase {
         XCTAssertEqual(result.value(forHTTPHeaderField: "Content-Type"), "application/json")
     }
 
-    // MARK: - N7-SS-003: RequestTask.requestParameters configureURLRequest 정상
+    // MARK: - SS-003: RequestTask.requestParameters configureURLRequest 정상
 
-    func test_N7_SS_003_requestParametersDelegatesEncoding() throws {
+    func test_SS_003_requestParametersDelegatesEncoding() throws {
         let url = URL(string: "https://example.com/api")!
         let request = URLRequest(url: url)
         let task = RequestTask.requestParameters(.queryItems(["q": "swift"]))
@@ -41,9 +41,9 @@ final class SendableTests: XCTestCase {
         XCTAssertTrue(result.url?.absoluteString.contains("q=swift") == true)
     }
 
-    // MARK: - N7-SS-004: RequestTask.requestParameters jsonBody configureURLRequest 정상
+    // MARK: - SS-004: RequestTask.requestParameters jsonBody configureURLRequest 정상
 
-    func test_N7_SS_004_requestJSONBodySetsBodyAndContentType() throws {
+    func test_SS_004_requestJSONBodySetsBodyAndContentType() throws {
         let url = URL(string: "https://example.com/api")!
         let request = URLRequest(url: url)
         let body = Data("{\"id\":1}".utf8)
@@ -55,9 +55,9 @@ final class SendableTests: XCTestCase {
         XCTAssertEqual(result.value(forHTTPHeaderField: "Content-Type"), "application/json")
     }
 
-    // MARK: - N7-SS-005: MultipartJSON(data:) multipart body 구성 정상
+    // MARK: - SS-005: MultipartJSON(data:) multipart body 구성 정상
 
-    func test_N7_SS_005_multipartContainsJsonPart() throws {
+    func test_SS_005_multipartContainsJsonPart() throws {
         let url = URL(string: "https://example.com/upload")!
         let request = URLRequest(url: url)
 
@@ -84,9 +84,9 @@ final class SendableTests: XCTestCase {
         XCTAssertTrue(bodyString.contains("{\"id\":1}"))
     }
 
-    // MARK: - N7-SS-006: TargetType Sendable 경계 전달
+    // MARK: - SS-006: TargetType Sendable 경계 전달
 
-    func test_N7_SS_006_targetTypeCrossesTaskBoundary() async {
+    func test_SS_006_targetTypeCrossesTaskBoundary() async {
         struct SendableTarget: TargetType {
             var baseURL: URL { URL(string: "https://example.com")! }
             var path: String { "/sendable" }
@@ -101,9 +101,9 @@ final class SendableTests: XCTestCase {
         XCTAssertEqual(path, "/sendable")
     }
 
-    // MARK: - N7-SS-NEG-001: invalid URL 시 RequestParameters.ApplyError.invalidURL throw
+    // MARK: - SS-NEG-001: invalid URL 시 RequestParameters.ApplyError.invalidURL throw
 
-    func test_N7_SS_NEG_001_urlEncodingThrowsOnInvalidURL() {
+    func test_SS_NEG_001_urlEncodingThrowsOnInvalidURL() {
         var request = URLRequest(url: URL(string: "https://example.com")!)
         request.url = nil
 

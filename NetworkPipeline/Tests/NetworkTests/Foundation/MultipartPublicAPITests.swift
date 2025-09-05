@@ -4,9 +4,9 @@ import Network
 
 final class MultipartPublicAPITests: XCTestCase {
 
-    // MARK: - N9-MP-001
+    // MARK: - MP-001
 
-    func test_N9_MP_001_multipartTypes_areConstructibleFromPublicAPI() {
+    func test_MP_001_multipartTypes_areConstructibleFromPublicAPI() {
         let file = MultipartFile(
             fieldName: "file",
             fileName: "sample.txt",

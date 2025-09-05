@@ -1,7 +1,7 @@
 import XCTest
 @testable import Network
 
-/// N6 Senior Audit 보강 테스트 (SA-10~14, SA-16, TG-1, TG-5)
+/// Senior Audit 보강 테스트 (SA-10~14, SA-16, TG-1, TG-5)
 final class AuditTests: XCTestCase {
 
     // MARK: - Test Helpers
@@ -28,9 +28,9 @@ final class AuditTests: XCTestCase {
         )!
     }
 
-    // MARK: - N6-ST-001: Retry 성공 시나리오 (TG-1)
+    // MARK: - ST-001: Retry 성공 시나리오 (TG-1)
 
-    func test_N6_ST_001_retrySuccess() async throws {
+    func test_ST_001_retrySuccess() async throws {
         // Given: 1번째 timeout, 2번째 성공
         let stubSession = StubURLSession()
         let testModel = TestModel(id: 1, name: "Retry")
@@ -54,9 +54,9 @@ final class AuditTests: XCTestCase {
         XCTAssertEqual(stubSession.callCount, 2)
     }
 
-    // MARK: - N6-ST-002: DecodingError 래핑 (TG-5)
+    // MARK: - ST-002: DecodingError 래핑 (TG-5)
 
-    func test_N6_ST_002_decodingErrorWrapping() async throws {
+    func test_ST_002_decodingErrorWrapping() async throws {
         // Given: 200 + invalid JSON
         let stubSession = StubURLSession()
         stubSession.stubbedData = Data("not json".utf8)
@@ -80,9 +80,9 @@ final class AuditTests: XCTestCase {
         }
     }
 
-    // MARK: - N6-FT-NEG-001: URLError 매핑 (SA-11)
+    // MARK: - FT-NEG-001: URLError 매핑 (SA-11)
 
-    func test_N6_FT_NEG_001_urlErrorMapping() async throws {
+    func test_FT_NEG_001_urlErrorMapping() async throws {
         // Given: URLError.timedOut
         let stubSession = StubURLSession()
         stubSession.stubbedError = URLError(.timedOut)

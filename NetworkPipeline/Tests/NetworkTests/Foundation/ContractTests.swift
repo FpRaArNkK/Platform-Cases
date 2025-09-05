@@ -3,9 +3,9 @@ import XCTest
 
 final class ContractTests: XCTestCase {
 
-    // MARK: - N2-CT-001: F-2 — Foundation 소스에 import UIKit 없음
+    // MARK: - CT-001: F-2 — Foundation 소스에 import UIKit 없음
 
-    func test_N2_CT_001_noUIKitImportInFoundation() {
+    func test_CT_001_noUIKitImportInFoundation() {
         let foundationDir = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()   // Foundation/
             .deletingLastPathComponent()   // NetworkTests/
@@ -25,9 +25,9 @@ final class ContractTests: XCTestCase {
         }
     }
 
-    // MARK: - N2-CT-002: F-3 — requestParameters queryItems → query string 인코딩
+    // MARK: - CT-002: F-3 — requestParameters queryItems → query string 인코딩
 
-    func test_N2_CT_002_urlEncoding() throws {
+    func test_CT_002_urlEncoding() throws {
         let url = URL(string: "https://example.com/api")!
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
@@ -38,9 +38,9 @@ final class ContractTests: XCTestCase {
         XCTAssertTrue(result.url?.absoluteString.contains("key=value") == true)
     }
 
-    // MARK: - N2-CT-003: F-3 — requestParameters jsonBody → JSON body + Content-Type
+    // MARK: - CT-003: F-3 — requestParameters jsonBody → JSON body + Content-Type
 
-    func test_N2_CT_003_jsonEncoding() throws {
+    func test_CT_003_jsonEncoding() throws {
         let url = URL(string: "https://example.com/api")!
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -53,9 +53,9 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(result.value(forHTTPHeaderField: "Content-Type"), "application/json")
     }
 
-    // MARK: - N2-CT-004: F-3 — uploadMultipart → multipart/form-data
+    // MARK: - CT-004: F-3 — uploadMultipart → multipart/form-data
 
-    func test_N2_CT_004_uploadMultipart() throws {
+    func test_CT_004_uploadMultipart() throws {
         let url = URL(string: "https://example.com/upload")!
         let request = URLRequest(url: url)
 
@@ -67,9 +67,9 @@ final class ContractTests: XCTestCase {
         XCTAssertNotNil(result.httpBody)
     }
 
-    // MARK: - N2-CT-005: F-4 — RequestParameters queryItems/jsonBody 정확한 apply
+    // MARK: - CT-005: F-4 — RequestParameters queryItems/jsonBody 정확한 apply
 
-    func test_N2_CT_005_requestParametersApplyCoverage() throws {
+    func test_CT_005_requestParametersApplyCoverage() throws {
         let url = URL(string: "https://example.com")!
 
         // .queryItems
@@ -84,9 +84,9 @@ final class ContractTests: XCTestCase {
         XCTAssertNotNil(jsonResult.httpBody)
     }
 
-    // MARK: - N2-CT-006: F-5 — NetworkError에 isUIToastError 없음
+    // MARK: - CT-006: F-5 — NetworkError에 isUIToastError 없음
 
-    func test_N2_CT_006_networkErrorHasNoUIToastError() {
+    func test_CT_006_networkErrorHasNoUIToastError() {
         let mirror = Mirror(reflecting: NetworkError.notFound(message: nil))
         let propertyNames = mirror.children.map { $0.label ?? "" }
         XCTAssertFalse(propertyNames.contains("isUIToastError"))
@@ -104,9 +104,9 @@ final class ContractTests: XCTestCase {
         _ = error
     }
 
-    // MARK: - N2-CT-007: F-5 — NetworkError 에러 분류가 HTTP 상태 코드 기반
+    // MARK: - CT-007: F-5 — NetworkError 에러 분류가 HTTP 상태 코드 기반
 
-    func test_N2_CT_007_networkErrorHTTPClassification() {
+    func test_CT_007_networkErrorHTTPClassification() {
         let cases: [NetworkError] = [
             .badRequest(message: nil),
             .unauthorized(message: nil),
@@ -120,9 +120,9 @@ final class ContractTests: XCTestCase {
         }
     }
 
-    // MARK: - N2-CT-NEG-001: Foundation에 import UIKit 삽입 시 감지
+    // MARK: - CT-NEG-001: Foundation에 import UIKit 삽입 시 감지
 
-    func test_N2_CT_NEG_001_detectUIKitInFoundation() {
+    func test_CT_NEG_001_detectUIKitInFoundation() {
         // 이 테스트는 실제로 소스 파일을 스캔한다.
         // import UIKit이 존재하면 FAIL — Policy 위반 감지 용도.
         let foundationDir = URL(fileURLWithPath: #filePath)

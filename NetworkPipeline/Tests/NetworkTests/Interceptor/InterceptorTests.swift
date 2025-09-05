@@ -3,10 +3,10 @@ import XCTest
 
 final class InterceptorTests: XCTestCase {
 
-    // MARK: - N3-IT-001: Interceptor default 구현
+    // MARK: - IT-001: Interceptor default 구현
     // I-1: adapt passthrough, validate no-op, retry false
 
-    func test_N3_IT_001_interceptorDefaultImplementation() async throws {
+    func test_IT_001_interceptorDefaultImplementation() async throws {
         struct StubInterceptor: Interceptor {}
         let interceptor = StubInterceptor()
 
@@ -30,10 +30,10 @@ final class InterceptorTests: XCTestCase {
         XCTAssertNil(interceptor.maxRetryCount)
     }
 
-    // MARK: - N3-IT-002: InterceptorPriority 5단계 순서
+    // MARK: - IT-002: InterceptorPriority 5단계 순서
     // I-2: highest < high < normal < low < lowest (rawValue 기준)
 
-    func test_N3_IT_002_interceptorPriorityOrdering() {
+    func test_IT_002_interceptorPriorityOrdering() {
         XCTAssertTrue(InterceptorPriority.highest < .high)
         XCTAssertTrue(InterceptorPriority.high < .normal)
         XCTAssertTrue(InterceptorPriority.normal < .low)
@@ -43,10 +43,10 @@ final class InterceptorTests: XCTestCase {
         XCTAssertEqual(InterceptorPriority.lowest.rawValue, 5)
     }
 
-    // MARK: - N3-IT-003: AuthTokenInterceptor 토큰 주입
+    // MARK: - IT-003: AuthTokenInterceptor 토큰 주입
     // I-5: 토큰 존재 시 Authorization 헤더 추가
 
-    func test_N3_IT_003_authTokenAddsHeader() async throws {
+    func test_IT_003_authTokenAddsHeader() async throws {
         let interceptor = AuthTokenInterceptor(tokenProvider: { "test-token-123" })
         let request = URLRequest(url: URL(string: "https://example.com")!)
 
@@ -54,7 +54,7 @@ final class InterceptorTests: XCTestCase {
         XCTAssertEqual(adapted.value(forHTTPHeaderField: "Authorization"), "SESSION-ID test-token-123")
     }
 
-    func test_N3_IT_003_authTokenNilSkipsHeader() async throws {
+    func test_IT_003_authTokenNilSkipsHeader() async throws {
         let interceptor = AuthTokenInterceptor(tokenProvider: { nil })
         let request = URLRequest(url: URL(string: "https://example.com")!)
 
@@ -62,10 +62,10 @@ final class InterceptorTests: XCTestCase {
         XCTAssertNil(adapted.value(forHTTPHeaderField: "Authorization"))
     }
 
-    // MARK: - N3-IT-004: LoggingInterceptor 크래시 없음
+    // MARK: - IT-004: LoggingInterceptor 크래시 없음
     // I-6: adapt 호출 시 크래시 없이 원본 request 반환
 
-    func test_N3_IT_004_loggingDoesNotCrash() async throws {
+    func test_IT_004_loggingDoesNotCrash() async throws {
         let interceptor = LoggingInterceptor()
         let request = URLRequest(url: URL(string: "https://example.com")!)
 
@@ -73,10 +73,10 @@ final class InterceptorTests: XCTestCase {
         XCTAssertEqual(adapted.url, request.url)
     }
 
-    // MARK: - N3-IT-005: ResponseValidatorInterceptor 상태코드 분류
+    // MARK: - IT-005: ResponseValidatorInterceptor 상태코드 분류
     // I-7: 200 통과, 401 → unauthorized
 
-    func test_N3_IT_005_responseValidator200Passes() async throws {
+    func test_IT_005_responseValidator200Passes() async throws {
         let interceptor = ResponseValidatorInterceptor()
         let url = URL(string: "https://example.com")!
         let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
@@ -85,7 +85,7 @@ final class InterceptorTests: XCTestCase {
         try await interceptor.validate(response: response, data: Data())
     }
 
-    func test_N3_IT_005_responseValidator401ThrowsUnauthorized() async throws {
+    func test_IT_005_responseValidator401ThrowsUnauthorized() async throws {
         let interceptor = ResponseValidatorInterceptor()
         let url = URL(string: "https://example.com")!
         let response = HTTPURLResponse(url: url, statusCode: 401, httpVersion: nil, headerFields: nil)!
@@ -103,10 +103,10 @@ final class InterceptorTests: XCTestCase {
         }
     }
 
-    // MARK: - N3-IT-006: CachingInterceptor GET 캐시 정책
+    // MARK: - IT-006: CachingInterceptor GET 캐시 정책
     // I-9: GET → cachePolicy 설정
 
-    func test_N3_IT_006_cachingAppliesToGETOnly() async throws {
+    func test_IT_006_cachingAppliesToGETOnly() async throws {
         let interceptor = CachingInterceptor(shouldForceRefresh: false)
 
         // GET 요청 → cachePolicy 적용
@@ -122,10 +122,10 @@ final class InterceptorTests: XCTestCase {
         XCTAssertNotEqual(adaptedPost.cachePolicy, .returnCacheDataElseLoad)
     }
 
-    // MARK: - N3-IT-007: RetryInterceptor 판정 정확성
+    // MARK: - IT-007: RetryInterceptor 판정 정확성
     // I-10: timedOut → true, 알 수 없는 에러 → false
 
-    func test_N3_IT_007_retryJudgement() async throws {
+    func test_IT_007_retryJudgement() async throws {
         let interceptor = RetryInterceptor(maxRetryCount: 3)
         let request = URLRequest(url: URL(string: "https://example.com")!)
 
@@ -142,10 +142,10 @@ final class InterceptorTests: XCTestCase {
         XCTAssertFalse(shouldRetryUnknown)
     }
 
-    // MARK: - N3-IT-008: 동일 타입 dedup 확인
+    // MARK: - IT-008: 동일 타입 dedup 확인
     // I-4: 같은 타입 Interceptor 2개 등록 → 1개만 유지
 
-    func test_N3_IT_008_dedupRemovesSameType() async throws {
+    func test_IT_008_dedupRemovesSameType() async throws {
         let auth1 = AuthTokenInterceptor(tokenProvider: { "token-A" })
         let auth2 = AuthTokenInterceptor(tokenProvider: { "token-B" })
         let logging1 = LoggingInterceptor()
@@ -159,10 +159,10 @@ final class InterceptorTests: XCTestCase {
         XCTAssertEqual(adapted.value(forHTTPHeaderField: "Authorization"), "SESSION-ID token-A")
     }
 
-    // MARK: - N3-IT-009: 서로 다른 타입은 보존
+    // MARK: - IT-009: 서로 다른 타입은 보존
     // I-4: Auth + Retry → 둘 다 유지
 
-    func test_N3_IT_009_dedupPreservesDifferentTypes() {
+    func test_IT_009_dedupPreservesDifferentTypes() {
         let auth = AuthTokenInterceptor(tokenProvider: { "token" })
         let retry = RetryInterceptor(maxRetryCount: 3)
         let caching = CachingInterceptor(shouldForceRefresh: false)
@@ -172,10 +172,10 @@ final class InterceptorTests: XCTestCase {
         XCTAssertEqual(pipeline.getMaxRetryCount(), 3)
     }
 
-    // MARK: - N3-IT-010: 순서 보존 (먼저 등록된 인스턴스 우선)
+    // MARK: - IT-010: 순서 보존 (먼저 등록된 인스턴스 우선)
     // I-4: [Auth(A), Logging, Auth(B)] → Auth(A)가 유지
 
-    func test_N3_IT_010_dedupKeepsFirstInstance() async throws {
+    func test_IT_010_dedupKeepsFirstInstance() async throws {
         let authFirst = AuthTokenInterceptor(tokenProvider: { "FIRST" })
         let logging = LoggingInterceptor()
         let authSecond = AuthTokenInterceptor(tokenProvider: { "SECOND" })
@@ -188,10 +188,10 @@ final class InterceptorTests: XCTestCase {
         XCTAssertEqual(adapted.value(forHTTPHeaderField: "Authorization"), "SESSION-ID FIRST")
     }
 
-    // MARK: - N3-IT-NEG-001: ProgressIndicatorInterceptor 미존재
+    // MARK: - IT-NEG-001: ProgressIndicatorInterceptor 미존재
     // I-8: 파일 미존재 + NotificationCenter.default.post 호출 없음
 
-    func test_N3_IT_NEG_001_noProgressIndicatorInterceptor() throws {
+    func test_IT_NEG_001_noProgressIndicatorInterceptor() throws {
         // Sources/Network/Interceptor/Implements/ 디렉토리에
         // ProgressIndicator 관련 파일이 없어야 한다
 

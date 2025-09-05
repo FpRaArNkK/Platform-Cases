@@ -3,9 +3,9 @@ import XCTest
 
 final class IntegrationTests: XCTestCase {
 
-    // MARK: - N8-EF-001: EncodingFailure integration test
+    // MARK: - EF-001: EncodingFailure integration test
 
-    func test_N8_EF_001_encodingFailureIntegration() throws {
+    func test_EF_001_encodingFailureIntegration() throws {
         // Given: invalid URL을 가진 RequestTask
         let url = URL(string: "https://example.com")!
         var request = URLRequest(url: url)
@@ -34,9 +34,9 @@ final class IntegrationTests: XCTestCase {
         }
     }
 
-    // MARK: - N8-CT-001: RequestParameters consolidation test
+    // MARK: - CT-001: RequestParameters consolidation test
 
-    func test_N8_CT_001_requestParametersConsolidation() throws {
+    func test_CT_001_requestParametersConsolidation() throws {
         let url = URL(string: "https://example.com/api")!
         let request = URLRequest(url: url)
 
@@ -59,9 +59,9 @@ final class IntegrationTests: XCTestCase {
         XCTAssertTrue(caseName.contains("requestParameters") || mirror.children.isEmpty)
     }
 
-    // MARK: - N8-DF-001: decoderFactory Sendable test
+    // MARK: - DF-001: decoderFactory Sendable test
 
-    func test_N8_DF_001_decoderFactorySendable() async throws {
+    func test_DF_001_decoderFactorySendable() async throws {
         // Given: decoderFactory를 사용하는 NetworkService
         let stubSession = StubURLSession()
         stubSession.stubbedData = Data("{\"value\":\"test\"}".utf8)

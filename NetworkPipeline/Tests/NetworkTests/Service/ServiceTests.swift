@@ -18,9 +18,9 @@ final class ServiceTests: XCTestCase {
         let name: String
     }
 
-    // MARK: - N5-ST-001: Protocol 추출 + DI
+    // MARK: - ST-001: Protocol 추출 + DI
 
-    func test_N5_ST_001_protocolDI() async throws {
+    func test_ST_001_protocolDI() async throws {
         // Given: StubURLSession + empty Pipeline + NetworkService
         let stubSession = StubURLSession()
         let testData = try JSONEncoder().encode(TestModel(id: 1, name: "Test"))
@@ -42,9 +42,9 @@ final class ServiceTests: XCTestCase {
         XCTAssertEqual(result, TestModel(id: 1, name: "Test"))
     }
 
-    // MARK: - N5-ST-002: NotificationCenter 제거 확인
+    // MARK: - ST-002: NotificationCenter 제거 확인
 
-    func test_N5_ST_002_notificationCenterRemoved() {
+    func test_ST_002_notificationCenterRemoved() {
         // Given: Sources/Network/ 경로
         let sourcesPath = #filePath
             .components(separatedBy: "/Tests/")[0]
@@ -65,9 +65,9 @@ final class ServiceTests: XCTestCase {
         XCTAssertFalse(hasNotificationCenter, "NotificationCenter should be removed from Sources/Network/")
     }
 
-    // MARK: - N5-ST-003: Retry 통합 + exponential backoff
+    // MARK: - ST-003: Retry 통합 + exponential backoff
 
-    func test_N5_ST_003_retryIntegrationWithBackoff() async throws {
+    func test_ST_003_retryIntegrationWithBackoff() async throws {
         // Given: StubURLSession that fails 2 times then succeeds
         let stubSession = StubURLSession()
 
@@ -92,9 +92,9 @@ final class ServiceTests: XCTestCase {
         }
     }
 
-    // MARK: - N5-ST-004: 5-step flow 검증
+    // MARK: - ST-004: 5-step flow 검증
 
-    func test_N5_ST_004_fiveStepFlow() async throws {
+    func test_ST_004_fiveStepFlow() async throws {
         // Given: SpyInterceptor to track execution order
         let spyInterceptor = SpyInterceptor(label: "spy", priority: .normal)
         let pipeline = InterceptorPipeline(interceptors: [spyInterceptor])
@@ -119,9 +119,9 @@ final class ServiceTests: XCTestCase {
         XCTAssertEqual(spyInterceptor.validateCallCount, 1)
     }
 
-    // MARK: - N5-ST-005: Error wrapping (DecodingError → NetworkError.decodingError)
+    // MARK: - ST-005: Error wrapping (DecodingError → NetworkError.decodingError)
 
-    func test_N5_ST_005_errorWrapping() async throws {
+    func test_ST_005_errorWrapping() async throws {
         // Given: invalid JSON payload
         let stubSession = StubURLSession()
         stubSession.stubbedData = Data("{\"id\":\"not-int\",\"name\":\"Test\"}".utf8)
@@ -150,9 +150,9 @@ final class ServiceTests: XCTestCase {
         }
     }
 
-    // MARK: - N5-ST-006: Test Doubles 격리
+    // MARK: - ST-006: Test Doubles 격리
 
-    func test_N5_ST_006_testDoublesIsolation() async throws {
+    func test_ST_006_testDoublesIsolation() async throws {
         // Given: FakeNetworkService
         let fake = FakeNetworkService()
         let expectedModel = TestModel(id: 1, name: "Fake")
@@ -167,9 +167,9 @@ final class ServiceTests: XCTestCase {
         XCTAssertEqual(result, expectedModel)
     }
 
-    // MARK: - N5-FT-NEG-001: Empty interceptors로 동작
+    // MARK: - FT-NEG-001: Empty interceptors로 동작
 
-    func test_N5_FT_NEG_001_emptyInterceptors() async throws {
+    func test_FT_NEG_001_emptyInterceptors() async throws {
         // Given: Empty pipeline
         let pipeline = InterceptorPipeline(interceptors: [])
         let stubSession = StubURLSession()
