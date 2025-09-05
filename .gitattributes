@@ -1,0 +1,5 @@
+# Platform-Cases: enforce LF to avoid CRLF churn across Windows/macOS worktrees.
+*.swift text eol=lf
+*.md text eol=lf
+*.sh text eol=lf
+
