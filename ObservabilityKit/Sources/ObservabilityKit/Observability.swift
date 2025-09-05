@@ -52,6 +52,7 @@ public actor Observability {
                     "retry.attempt",
                     "cache.hit",
                     "cache.force_refresh",
+                    "span.parent_id",
                 ],
                 denylistPatterns: [
                     "authorization",
@@ -174,14 +175,14 @@ public actor Observability {
             return nil
         }
 
-        try validateEvent(event)
-
         let context = explicitContext ?? Self.scopedContext
         if let context {
             guard !context.traceID.isEmpty, !context.spanID.isEmpty else {
                 throw Failure.missingIdentity
             }
         }
+
+        try validateEvent(event, context: context)
 
         let sanitizedAttrs = try sanitizeAttributes(event.attributes)
 
@@ -222,7 +223,7 @@ public actor Observability {
         return bucket < rate
     }
 
-    private func validateEvent(_ event: ObservabilityEvent) throws {
+    private func validateEvent(_ event: ObservabilityEvent, context: ObservabilityContext?) throws {
         guard event.schemaVersion > 0 else {
             throw Failure.invalidField("schemaVersion")
         }
@@ -239,6 +240,14 @@ public actor Observability {
 
         if event.kind == .metric {
             try validateMetricEvent(event)
+            return
+        }
+
+        if event.kind == .span {
+            guard let context else {
+                throw Failure.missingIdentity
+            }
+            try validateSpanEvent(event, context: context)
         }
     }
 
@@ -295,6 +304,35 @@ public actor Observability {
 
         guard duration == nil else {
             throw Failure.invalidField("durationMS.unexpected")
+        }
+    }
+
+    private func validateSpanEvent(
+        _ event: ObservabilityEvent,
+        context: ObservabilityContext
+    ) throws {
+        guard let duration = event.durationMS else {
+            throw Failure.invalidField("durationMS.required")
+        }
+
+        guard duration >= 0 else {
+            throw Failure.invalidField("durationMS.negative")
+        }
+
+        guard let parentValue = event.attributes["span.parent_id"] else {
+            return
+        }
+
+        guard case .string(let parentID) = parentValue else {
+            throw Failure.invalidField("span.parent_id.type")
+        }
+
+        guard !parentID.isEmpty else {
+            throw Failure.invalidField("span.parent_id.empty")
+        }
+
+        guard parentID != context.spanID else {
+            throw Failure.invalidField("span.parent_id.self")
         }
     }
 }
