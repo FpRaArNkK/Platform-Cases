@@ -1,7 +1,7 @@
 import XCTest
 @testable import ObservabilityKit
 
-final class O1ContractTests: XCTestCase {
+final class ContractTests: XCTestCase {
 
     // MARK: - O1-CT-001
 

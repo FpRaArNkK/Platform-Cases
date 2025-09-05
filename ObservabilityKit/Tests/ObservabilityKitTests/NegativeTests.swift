@@ -1,7 +1,7 @@
 import XCTest
 @testable import ObservabilityKit
 
-final class O1NegativeTests: XCTestCase {
+final class NegativeTests: XCTestCase {
 
     // MARK: - O1-NEG-001
 

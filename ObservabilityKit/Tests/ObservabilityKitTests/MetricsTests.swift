@@ -1,7 +1,7 @@
 import XCTest
 @testable import ObservabilityKit
 
-final class O2MetricsTests: XCTestCase {
+final class MetricsTests: XCTestCase {
 
     // MARK: - O2-CT-001
 

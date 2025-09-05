@@ -1,7 +1,7 @@
 import XCTest
 @testable import ObservabilityKit
 
-final class O3TracingTests: XCTestCase {
+final class TracingTests: XCTestCase {
 
     // MARK: - O3-CT-001
 

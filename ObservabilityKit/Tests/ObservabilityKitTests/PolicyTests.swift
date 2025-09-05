@@ -1,7 +1,7 @@
 import XCTest
 @testable import ObservabilityKit
 
-final class O1PolicyTests: XCTestCase {
+final class PolicyTests: XCTestCase {
 
     // MARK: - O1-PP-001
 

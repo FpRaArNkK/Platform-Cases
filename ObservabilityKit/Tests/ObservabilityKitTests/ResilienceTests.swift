@@ -1,7 +1,7 @@
 import XCTest
 @testable import ObservabilityKit
 
-final class O1ResilienceTests: XCTestCase {
+final class ResilienceTests: XCTestCase {
 
     // MARK: - O1-RS-001
 
