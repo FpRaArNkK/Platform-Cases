@@ -3,9 +3,9 @@ import XCTest
 
 final class ContractTests: XCTestCase {
 
-    // MARK: - O1-CT-001
+    // MARK: - CT-001
 
-    func test_O1_CT_001_envelopeV1_hasRequiredKeysAndTypes() async throws {
+    func test_CT_001_envelopeV1_hasRequiredKeysAndTypes() async throws {
         let observability = Observability()
         let context = ObservabilityContext(traceID: "trace-o1-ct-001", spanID: "span-o1-ct-001")
 
@@ -24,10 +24,10 @@ final class ContractTests: XCTestCase {
         }
 
         guard let line else {
-            return XCTFail("[O1-CT-001] line should exist")
+            return XCTFail("[CT-001] line should exist")
         }
 
-        XCTAssertFalse(line.contains("\n"), "[O1-CT-001] JSON line must be single-line")
+        XCTAssertFalse(line.contains("\n"), "[CT-001] JSON line must be single-line")
 
         let json = try decodeJSONLine(line)
 
@@ -45,15 +45,15 @@ final class ContractTests: XCTestCase {
         }
 
         guard let attrs = json["attrs"] as? [String: Any] else {
-            return XCTFail("[O1-CT-001] attrs should exist")
+            return XCTFail("[CT-001] attrs should exist")
         }
         XCTAssertEqual(attrs["http.method"] as? String, "GET")
         XCTAssertEqual(attrs["http.status_code"] as? Double, 200)
     }
 
-    // MARK: - O1-CT-002
+    // MARK: - CT-002
 
-    func test_O1_CT_002_namingRule_acceptsValidAndRejectsInvalid() async throws {
+    func test_CT_002_namingRule_acceptsValidAndRejectsInvalid() async throws {
         let observability = Observability()
 
         let validNames = [
@@ -88,7 +88,7 @@ final class ContractTests: XCTestCase {
 
             await XCTAssertThrowsErrorAsync(try await observability.emit(event)) { error in
                 guard case Observability.Failure.invalidEventName = error else {
-                    return XCTFail("[O1-CT-002] expected invalidEventName, got: \(error)")
+                    return XCTFail("[CT-002] expected invalidEventName, got: \(error)")
                 }
             }
         }

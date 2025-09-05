@@ -3,9 +3,9 @@ import XCTest
 
 final class ResilienceTests: XCTestCase {
 
-    // MARK: - O1-RS-001
+    // MARK: - RS-001
 
-    func test_O1_RS_001_concurrent100Emit_keepsSchemaAndIdentity() async throws {
+    func test_RS_001_concurrent100Emit_keepsSchemaAndIdentity() async throws {
         let observability = Observability()
         let context = ObservabilityContext(traceID: "trace-o1-rs-001", spanID: "span-o1-rs-001")
 
@@ -33,7 +33,7 @@ final class ResilienceTests: XCTestCase {
             return captured
         }
 
-        XCTAssertEqual(lines.count, 100, "[O1-RS-001] all lines must be emitted")
+        XCTAssertEqual(lines.count, 100, "[RS-001] all lines must be emitted")
 
         for line in lines {
             let json = try decodeJSONLine(line)

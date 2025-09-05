@@ -3,9 +3,9 @@ import XCTest
 
 final class NegativeTests: XCTestCase {
 
-    // MARK: - O1-NEG-001
+    // MARK: - NEG-001
 
-    func test_O1_NEG_001_denylistedAttribute_throwsFailure() async throws {
+    func test_NEG_001_denylistedAttribute_throwsFailure() async throws {
         let observability = Observability()
 
         let event = ObservabilityEvent(
@@ -20,15 +20,15 @@ final class NegativeTests: XCTestCase {
 
         await XCTAssertThrowsErrorAsync(try await observability.emit(event)) { error in
             guard case .piiViolation(let key) = error as? Observability.Failure else {
-                return XCTFail("[O1-NEG-001] expected piiViolation, got: \(error)")
+                return XCTFail("[NEG-001] expected piiViolation, got: \(error)")
             }
             XCTAssertEqual(key, "authorization")
         }
     }
 
-    // MARK: - O1-NEG-002
+    // MARK: - NEG-002
 
-    func test_O1_NEG_002_contextWithMissingIdentity_throwsFailure() async throws {
+    func test_NEG_002_contextWithMissingIdentity_throwsFailure() async throws {
         let observability = Observability()
         let invalidContext = ObservabilityContext(traceID: "", spanID: "span-o1-neg-002")
 
@@ -40,7 +40,7 @@ final class NegativeTests: XCTestCase {
 
         await XCTAssertThrowsErrorAsync(try await observability.emit(event, context: invalidContext)) { error in
             guard case .missingIdentity = error as? Observability.Failure else {
-                return XCTFail("[O1-NEG-002] expected missingIdentity, got: \(error)")
+                return XCTFail("[NEG-002] expected missingIdentity, got: \(error)")
             }
         }
     }

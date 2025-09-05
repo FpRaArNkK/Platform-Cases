@@ -3,9 +3,9 @@ import XCTest
 
 final class TracingTests: XCTestCase {
 
-    // MARK: - O3-CT-001
+    // MARK: - CT-001
 
-    func test_O3_CT_001_spanEnvelope_hasRequiredKeysAndIdentity() async throws {
+    func test_CT_001_spanEnvelope_hasRequiredKeysAndIdentity() async throws {
         let observability = Observability()
         let context = ObservabilityContext(traceID: "trace-o3-ct-001", spanID: "span-o3-ct-001")
 
@@ -22,7 +22,7 @@ final class TracingTests: XCTestCase {
         }
 
         guard let line else {
-            return XCTFail("[O3-CT-001] line should exist")
+            return XCTFail("[CT-001] line should exist")
         }
 
         let json = try decodeJSONLine(line)
@@ -37,9 +37,9 @@ final class TracingTests: XCTestCase {
         XCTAssertNotNil(json["ts"] as? String)
     }
 
-    // MARK: - O3-CT-002
+    // MARK: - CT-002
 
-    func test_O3_CT_002_spanRequiresDurationMS() async throws {
+    func test_CT_002_spanRequiresDurationMS() async throws {
         let observability = Observability()
         let context = ObservabilityContext(traceID: "trace-o3-ct-002", spanID: "span-o3-ct-002")
 
@@ -53,7 +53,7 @@ final class TracingTests: XCTestCase {
 
         let line = try await observability.emit(event, context: context)
         guard let line else {
-            return XCTFail("[O3-CT-002] line should exist")
+            return XCTFail("[CT-002] line should exist")
         }
 
         let json = try decodeJSONLine(line)
@@ -61,9 +61,9 @@ final class TracingTests: XCTestCase {
         XCTAssertEqual(json["duration_ms"] as? Double, 4)
     }
 
-    // MARK: - O3-CT-003
+    // MARK: - CT-003
 
-    func test_O3_CT_003_childSpan_linksParentBySpanParentID() async throws {
+    func test_CT_003_childSpan_linksParentBySpanParentID() async throws {
         let observability = Observability()
         let context = ObservabilityContext(traceID: "trace-o3-ct-003", spanID: "child-o3-ct-003")
 
@@ -81,19 +81,19 @@ final class TracingTests: XCTestCase {
 
         let line = try await observability.emit(event, context: context)
         guard let line else {
-            return XCTFail("[O3-CT-003] line should exist")
+            return XCTFail("[CT-003] line should exist")
         }
 
         let json = try decodeJSONLine(line)
         guard let attrs = json["attrs"] as? [String: Any] else {
-            return XCTFail("[O3-CT-003] attrs should exist")
+            return XCTFail("[CT-003] attrs should exist")
         }
         XCTAssertEqual(attrs["span.parent_id"] as? String, "parent-o3-ct-003")
     }
 
-    // MARK: - O3-PP-001
+    // MARK: - PP-001
 
-    func test_O3_PP_001_detachedTask_requiresExplicitContextForSpan() async throws {
+    func test_PP_001_detachedTask_requiresExplicitContextForSpan() async throws {
         let observability = Observability()
         let context = ObservabilityContext(traceID: "trace-o3-pp-001", spanID: "span-o3-pp-001")
 
@@ -113,7 +113,7 @@ final class TracingTests: XCTestCase {
             }
         ) { error in
             guard case .missingIdentity = error as? Observability.Failure else {
-                return XCTFail("[O3-PP-001] expected missingIdentity without explicit context, got: \(error)")
+                return XCTFail("[PP-001] expected missingIdentity without explicit context, got: \(error)")
             }
         }
 
@@ -121,12 +121,12 @@ final class TracingTests: XCTestCase {
             try await observability.emit(event, context: context)
         }.value
 
-        XCTAssertNotNil(line, "[O3-PP-001] explicit context in detached task should succeed")
+        XCTAssertNotNil(line, "[PP-001] explicit context in detached task should succeed")
     }
 
-    // MARK: - O3-NEG-001
+    // MARK: - NEG-001
 
-    func test_O3_NEG_001_spanMissingDuration_throwsFailure() async throws {
+    func test_NEG_001_spanMissingDuration_throwsFailure() async throws {
         let observability = Observability()
         let context = ObservabilityContext(traceID: "trace-o3-neg-001", spanID: "span-o3-neg-001")
 
@@ -139,15 +139,15 @@ final class TracingTests: XCTestCase {
 
         await XCTAssertThrowsErrorAsync(try await observability.emit(event, context: context)) { error in
             guard case .invalidField(let field) = error as? Observability.Failure else {
-                return XCTFail("[O3-NEG-001] expected invalidField, got: \(error)")
+                return XCTFail("[NEG-001] expected invalidField, got: \(error)")
             }
             XCTAssertEqual(field, "durationMS.required")
         }
     }
 
-    // MARK: - O3-NEG-002
+    // MARK: - NEG-002
 
-    func test_O3_NEG_002_spanWithoutContext_throwsFailure() async throws {
+    func test_NEG_002_spanWithoutContext_throwsFailure() async throws {
         let observability = Observability()
 
         let event = ObservabilityEvent(
@@ -160,14 +160,14 @@ final class TracingTests: XCTestCase {
 
         await XCTAssertThrowsErrorAsync(try await observability.emit(event)) { error in
             guard case .missingIdentity = error as? Observability.Failure else {
-                return XCTFail("[O3-NEG-002] expected missingIdentity, got: \(error)")
+                return XCTFail("[NEG-002] expected missingIdentity, got: \(error)")
             }
         }
     }
 
-    // MARK: - O3-NEG-003
+    // MARK: - NEG-003
 
-    func test_O3_NEG_003_invalidSpanParentID_throwsFailure() async throws {
+    func test_NEG_003_invalidSpanParentID_throwsFailure() async throws {
         let observability = Observability()
         let context = ObservabilityContext(traceID: "trace-o3-neg-003", spanID: "span-o3-neg-003")
 
@@ -184,7 +184,7 @@ final class TracingTests: XCTestCase {
 
         await XCTAssertThrowsErrorAsync(try await observability.emit(emptyParent, context: context)) { error in
             guard case .invalidField(let field) = error as? Observability.Failure else {
-                return XCTFail("[O3-NEG-003] expected invalidField(empty), got: \(error)")
+                return XCTFail("[NEG-003] expected invalidField(empty), got: \(error)")
             }
             XCTAssertEqual(field, "span.parent_id.empty")
         }
@@ -202,7 +202,7 @@ final class TracingTests: XCTestCase {
 
         await XCTAssertThrowsErrorAsync(try await observability.emit(selfReference, context: context)) { error in
             guard case .invalidField(let field) = error as? Observability.Failure else {
-                return XCTFail("[O3-NEG-003] expected invalidField(self), got: \(error)")
+                return XCTFail("[NEG-003] expected invalidField(self), got: \(error)")
             }
             XCTAssertEqual(field, "span.parent_id.self")
         }
