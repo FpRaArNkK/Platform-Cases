@@ -1,0 +1,92 @@
+//
+//  FeatureHomeView.swift
+//  SampleApp
+//
+//  Created by 박민서 on 9/9/25.
+//
+
+import CoreDomain
+import SwiftUI
+
+public struct FeatureHomeView: View {
+    @StateObject private var viewModel: FeatureHomeViewModel
+    private let title: String
+
+    public init(
+        title: String = "Book Feed",
+        bookFeedRepository: any BookFeedRepository
+    ) {
+        self.title = title
+        _viewModel = StateObject(
+            wrappedValue: FeatureHomeViewModel(bookFeedRepository: bookFeedRepository)
+        )
+    }
+
+    public var body: some View {
+        content
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.large)
+            .task {
+                await viewModel.load()
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch viewModel.state {
+        case .loading:
+            ProgressView("Book feed loading...")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding()
+
+        case .success(let books):
+            List(books) { book in
+                BookSummaryRow(book: book)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))
+            }
+            .listStyle(.plain)
+
+        case .empty:
+            VStack(spacing: 16) {
+                Image(systemName: "books.vertical")
+                    .font(.system(size: 32))
+                    .foregroundStyle(.secondary)
+
+                Text("No Books Yet")
+                    .font(.title3.weight(.semibold))
+
+                Text("Change proof scenario or retry after refreshing the feed.")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+        case .error(let message):
+            VStack(spacing: 16) {
+                Image(systemName: "wifi.exclamationmark")
+                    .font(.system(size: 32))
+                    .foregroundStyle(.orange)
+
+                Text("Feed Unavailable")
+                    .font(.title3.weight(.semibold))
+
+                Text(message)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+
+                Button("Retry") {
+                    Task {
+                        await viewModel.retry()
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
