@@ -15,7 +15,11 @@ public struct NetworkServiceFactory: Sendable {
     public func make(configuration: Configuration = .init()) -> any NetworkServiceProtocol {
         let interceptors = buildInterceptors(configuration: configuration)
         let pipeline = InterceptorPipeline(interceptors: interceptors)
-        return NetworkService(pipeline: pipeline, decoderFactory: configuration.decoderFactory)
+        return NetworkService(
+            session: configuration.sessionProvider(),
+            pipeline: pipeline,
+            decoderFactory: configuration.decoderFactory
+        )
     }
 }
 
@@ -29,6 +33,7 @@ public extension NetworkServiceFactory {
         public var caching: Caching
         public var retry: Retry
         public var responseValidation: ResponseValidation
+        public var sessionProvider: @Sendable () -> URLSession
         public var decoderFactory: @Sendable () -> JSONDecoder
 
         public init(
@@ -37,6 +42,7 @@ public extension NetworkServiceFactory {
             caching: Caching = .disabled,
             retry: Retry = .disabled,
             responseValidation: ResponseValidation = .enabled,
+            sessionProvider: @escaping @Sendable () -> URLSession = { URLSession.shared },
             decoderFactory: @escaping @Sendable () -> JSONDecoder = {
                 let decoder = JSONDecoder()
                 decoder.dateDecodingStrategy = .iso8601
@@ -49,6 +55,7 @@ public extension NetworkServiceFactory {
             self.caching = caching
             self.retry = retry
             self.responseValidation = responseValidation
+            self.sessionProvider = sessionProvider
             self.decoderFactory = decoderFactory
         }
 
@@ -57,6 +64,7 @@ public extension NetworkServiceFactory {
             caching: Caching = .disabled,
             retry: Retry = .enabled(maxRetryCount: 3),
             responseValidation: ResponseValidation = .enabled,
+            sessionProvider: @escaping @Sendable () -> URLSession = { URLSession.shared },
             decoderFactory: @escaping @Sendable () -> JSONDecoder = {
                 let decoder = JSONDecoder()
                 decoder.dateDecodingStrategy = .iso8601
@@ -70,6 +78,7 @@ public extension NetworkServiceFactory {
                 caching: caching,
                 retry: retry,
                 responseValidation: responseValidation,
+                sessionProvider: sessionProvider,
                 decoderFactory: decoderFactory
             )
         }
@@ -79,6 +88,7 @@ public extension NetworkServiceFactory {
             caching: Caching = .disabled,
             retry: Retry = .enabled(maxRetryCount: 3),
             responseValidation: ResponseValidation = .enabled,
+            sessionProvider: @escaping @Sendable () -> URLSession = { URLSession.shared },
             decoderFactory: @escaping @Sendable () -> JSONDecoder = {
                 let decoder = JSONDecoder()
                 decoder.dateDecodingStrategy = .iso8601
@@ -92,6 +102,7 @@ public extension NetworkServiceFactory {
                 caching: caching,
                 retry: retry,
                 responseValidation: responseValidation,
+                sessionProvider: sessionProvider,
                 decoderFactory: decoderFactory
             )
         }
