@@ -1,0 +1,206 @@
+//
+//  AppMainProofApp.swift
+//  SampleApp
+//
+//  Created by 박민서 on 9/12/25.
+//
+
+import CoreDomain
+import FeatureHome
+import Foundation
+import SwiftUI
+
+@main
+struct AppMainProofApp: App {
+    var body: some Scene {
+        WindowGroup {
+            AppMainProofRootView()
+        }
+    }
+}
+
+private struct AppMainProofRootView: View {
+    private let forcedScenario: ProofScenario?
+    @State private var scenario: ProofScenario
+    private let fetchDelayNanoseconds: UInt64
+
+    init() {
+        let launchConfiguration = ProofLaunchConfiguration.current
+        forcedScenario = launchConfiguration.forcedScenario
+        _scenario = State(initialValue: launchConfiguration.initialScenario)
+        fetchDelayNanoseconds = launchConfiguration.fetchDelayNanoseconds
+    }
+
+    var body: some View {
+        NavigationStack {
+            FeatureHomeView(
+                title: "Book Feed",
+                bookFeedRepository: ProofBookFeedRepository(
+                    scenario: activeScenario,
+                    fetchDelayNanoseconds: fetchDelayNanoseconds
+                )
+            )
+            .id(activeScenario)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        ForEach(ProofScenario.allCases) { scenario in
+                            Button(scenario.menuTitle) {
+                                self.scenario = scenario
+                            }
+                        }
+                    } label: {
+                        Label("Proof", systemImage: "line.3.horizontal.decrease.circle")
+                    }
+                }
+            }
+        }
+    }
+
+    private var activeScenario: ProofScenario {
+        forcedScenario ?? scenario
+    }
+}
+
+private enum ProofScenario: String, CaseIterable, Identifiable {
+    case loadingProof = "loading-proof"
+    case success
+    case empty
+    case error
+    case retry
+
+    var id: String { rawValue }
+
+    var menuTitle: String {
+        switch self {
+        case .loadingProof:
+            return "Loading"
+        case .success:
+            return "Success"
+        case .empty:
+            return "Empty"
+        case .error:
+            return "Error"
+        case .retry:
+            return "Retry"
+        }
+    }
+}
+
+private actor ProofBookFeedRepository: BookFeedRepository {
+    let scenario: ProofScenario
+    let fetchDelayNanoseconds: UInt64
+    private var fetchCount = 0
+
+    init(
+        scenario: ProofScenario,
+        fetchDelayNanoseconds: UInt64
+    ) {
+        self.scenario = scenario
+        self.fetchDelayNanoseconds = fetchDelayNanoseconds
+    }
+
+    func fetchBookFeed() async throws -> [BookSummary] {
+        fetchCount += 1
+
+        switch scenario {
+        case .loadingProof:
+            try await Task.sleep(nanoseconds: 5_000_000_000)
+            return ProofBooks.feed
+        case .success:
+            try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
+            return ProofBooks.feed
+        case .empty:
+            try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
+            return []
+        case .error:
+            try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
+            throw ProofBookFeedError.unavailable
+        case .retry:
+            if fetchCount == 1 {
+                try await Task.sleep(nanoseconds: 350_000_000)
+                throw ProofBookFeedError.unavailable
+            }
+
+            try await Task.sleep(nanoseconds: 350_000_000)
+            return ProofBooks.feed
+        }
+    }
+}
+
+private enum ProofBooks {
+    static let feed: [BookSummary] = [
+        BookSummary(
+            id: "book-1",
+            title: "Pragmatic Product Shell",
+            subtitle: "Proof-first SampleApp starter",
+            priceText: "$19.99"
+        ),
+        BookSummary(
+            id: "book-2",
+            title: "SwiftUI Boundaries",
+            subtitle: "AppMain, FeatureHome, CoreDomain",
+            priceText: "$23.00"
+        ),
+        BookSummary(
+            id: "book-3",
+            title: "Retry Design",
+            subtitle: "Loading and recovery flows",
+            priceText: "$17.50"
+        )
+    ]
+}
+
+private enum ProofBookFeedError: LocalizedError {
+    case unavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .unavailable:
+            return "Feed stub intentionally failed. Switch scenario or retry."
+        }
+    }
+}
+
+private struct ProofLaunchConfiguration {
+    let forcedScenario: ProofScenario?
+    let initialScenario: ProofScenario
+    let fetchDelayNanoseconds: UInt64
+
+    static let current = ProofLaunchConfiguration(
+        forcedScenario: ProcessInfo.processInfo.proofScenario,
+        initialScenario: ProcessInfo.processInfo.proofScenario ?? .success,
+        fetchDelayNanoseconds: ProcessInfo.processInfo.proofFetchDelayNanoseconds ?? 350_000_000
+    )
+}
+
+private extension ProcessInfo {
+    var proofScenario: ProofScenario? {
+        value(after: "-sampleapp-proof-scenario")
+            .flatMap(ProofScenario.init(rawValue:))
+    }
+
+    var proofFetchDelayNanoseconds: UInt64? {
+        guard
+            let rawValue = value(after: "-sampleapp-proof-fetch-delay-ms"),
+            let milliseconds = UInt64(rawValue)
+        else {
+            return nil
+        }
+
+        return milliseconds * 1_000_000
+    }
+
+    func value(after flag: String) -> String? {
+        guard let index = arguments.firstIndex(of: flag) else {
+            return nil
+        }
+
+        let nextIndex = arguments.index(after: index)
+        guard nextIndex < arguments.endIndex else {
+            return nil
+        }
+
+        return arguments[nextIndex]
+    }
+}

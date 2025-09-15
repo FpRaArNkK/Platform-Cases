@@ -16,5 +16,7 @@ real SampleApp 제품형 통합 구현 표면이다.
 
 ## 현재 상태
 
-- `G1 Shell Ready` 구현 전 reserved surface
-- 초기 구현은 `Modules/AppMain`, `Modules/FeatureHome`, `Modules/CoreDomain` 기준으로 시작한다.
+- `G1` shell 구현과 close는 완료됐다.
+- `G2`는 현재 `NetworkPipeline` local package 연결과 `AppMain` app-scoped consumer wiring을 진행 중이다.
+- 제품 앱 표면은 `Modules/AppMain`, `Modules/FeatureHome`, `Modules/CoreDomain` 기준으로 유지한다.
+- proof 전용 실행 표면은 별도 `Modules/AppMainProof` app target으로 분리 운영한다.
