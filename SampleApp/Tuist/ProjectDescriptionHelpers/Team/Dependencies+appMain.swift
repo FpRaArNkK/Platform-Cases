@@ -11,5 +11,6 @@ extension Dependencies {
     public static let appMain: [AppDependency] = [
         .feature("FeatureHome"),
         .core("CoreDomain"),
+        .external("NetworkPipeline"),
     ]
 }
