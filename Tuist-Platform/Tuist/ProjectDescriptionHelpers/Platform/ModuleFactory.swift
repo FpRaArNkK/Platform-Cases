@@ -187,8 +187,12 @@ public enum ModuleFactory {
     public static func makeApp(
         name: String,
         dependencies: [AppDependency] = [],
-        deploymentTarget: ModuleDeploymentTarget = .iOS16
+        deploymentTarget: ModuleDeploymentTarget = .iOS16,
+        hasTests: Bool = false,
+        testDependencies: [AppDependency] = []
     ) -> Project {
+        var targets: [Target] = []
+
         let appTarget = Target.target(
             name: name,
             destinations: ProjectConfig.defaultDestinations,
@@ -199,12 +203,27 @@ public enum ModuleFactory {
             sources: ["\(ProjectConfig.sourcesDirectory)/**"],
             dependencies: dependencies.map { convertAppDependency($0) }
         )
+        targets.append(appTarget)
+
+        if hasTests {
+            let testsTarget = Target.target(
+                name: "\(name)Tests",
+                destinations: ProjectConfig.defaultDestinations,
+                product: .unitTests,
+                bundleId: "\(ProjectConfig.bundleIdPrefix).app.\(name.lowercased()).tests",
+                deploymentTargets: deploymentTarget.toTuist,
+                infoPlist: .default,
+                sources: ["\(ProjectConfig.testsDirectory)/**"],
+                dependencies: [.target(name: name)] + testDependencies.map { convertAppDependency($0) }
+            )
+            targets.append(testsTarget)
+        }
 
         return Project(
             name: name,
             options: .options(automaticSchemesOptions: .disabled),
-            targets: [appTarget],
-            schemes: [makeScheme(name: name, hasTests: false, hasExample: false)]
+            targets: targets,
+            schemes: [makeScheme(name: name, hasTests: hasTests, hasExample: false)]
         )
     }
 
