@@ -44,7 +44,7 @@ if ! echo "$AVAILABLE_DEVICES" | awk -v expected_os="$DEST_OS" -v expected_name=
         runtime = $0
         sub(/^--[[:space:]]iOS[[:space:]]*/, "", runtime)
         sub(/[[:space:]]*--$/, "", runtime)
-        in_ios_runtime = (runtime == expected_os)
+        in_ios_runtime = (runtime == expected_os || index(runtime, expected_os) == 1 || index(expected_os, runtime) == 1)
         next
     }
     /^--[[:space:]]/ {
@@ -415,7 +415,18 @@ else
         exit 12
     fi
 
-    # 11-4) Example module generate/build/test smoke
+    # 11-4) App fixture test support regression guard
+    if ! rg -q "hasTests:\\s*true" "Modules/AppMain/Project.swift"; then
+        echo "❌ M24 regression: AppMain must keep hasTests: true"
+        exit 12
+    fi
+
+    if ! find "Modules/AppMain/Tests" -name '*.swift' | grep -q .; then
+        echo "❌ M24 regression: AppMain must keep at least one real test file"
+        exit 12
+    fi
+
+    # 11-5) Example module generate/build/test smoke
     for module in "${M22_REQUIRED_MODULES[@]}"; do
         (cd "Modules/$module" && mise exec -- tuist generate > /dev/null 2>&1) || {
             echo "❌ M22 generate failed: $module"
