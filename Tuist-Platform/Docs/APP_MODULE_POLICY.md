@@ -44,6 +44,17 @@ Core    -> Core ✅ | Feature ❌ | App ❌
 - 입력: `dependencies: [AppDependency]`
 - 비목적: Core/Feature 생성 API 대체
 
+### 3.4 App Test Support
+
+`makeApp`는 app module test support를 최소 범위로 제공한다.
+
+- `hasTests: Bool = false`
+- `testDependencies: [AppDependency] = []`
+- `hasTests: true`일 때 `<Name>Tests` unit test target 생성
+- app scheme은 `hasTests: true`일 때 test action을 포함
+
+이번 정책의 목적은 app scaffold를 넓히는 것이 아니라, app module도 fixture/reference skeleton 수준에서 검증 가능한 shape를 갖게 만드는 데 있다.
+
 ## 4) Validate 확장 기준 (MC2)
 
 Layer 확장 기준은 아래와 같다.
@@ -74,8 +85,8 @@ Layer 확장 기준은 아래와 같다.
 
 아래 항목은 후속 구현 단계에서 확정한다.
 
-- `makeApp` 세부 파라미터(`hasTests`, resources 허용 범위, scheme 정책)
 - App용 template/scaffold 확장 시점
+- `makeApp`의 app resources/example 허용 범위
 - App 검증을 shell에서 유지할지 Swift validator로 이관할지
 
 This is a guess. 위 Deferred 항목은 구현 난이도에 따라 후속 단계로 이월될 수 있다.

@@ -5,7 +5,11 @@ import SwiftUI
 struct AppMainApp: App {
     var body: some Scene {
         WindowGroup {
-            Text(FeatureHome().title())
+            Text(AppMainFixtureContent.homeTitle)
         }
     }
+}
+
+enum AppMainFixtureContent {
+    static let homeTitle = FeatureHome().title()
 }
