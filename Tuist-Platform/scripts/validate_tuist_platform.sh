@@ -40,11 +40,16 @@ fi
 AVAILABLE_DEVICES=$(xcrun simctl list devices available 2>/dev/null || true)
 if ! echo "$AVAILABLE_DEVICES" | awk -v expected_os="$DEST_OS" -v expected_name="$DEST_NAME" '
     BEGIN { in_ios_runtime = 0; found = 0 }
+    function runtime_matches(runtime, expected, exact_prefix, prefix_exact) {
+        exact_prefix = runtime "."
+        prefix_exact = expected "."
+        return runtime == expected || index(expected, exact_prefix) == 1 || index(runtime, prefix_exact) == 1
+    }
     /^--[[:space:]]iOS[[:space:]]/ {
         runtime = $0
         sub(/^--[[:space:]]iOS[[:space:]]*/, "", runtime)
         sub(/[[:space:]]*--$/, "", runtime)
-        in_ios_runtime = (runtime == expected_os || index(runtime, expected_os) == 1 || index(expected_os, runtime) == 1)
+        in_ios_runtime = runtime_matches(runtime, expected_os)
         next
     }
     /^--[[:space:]]/ {
