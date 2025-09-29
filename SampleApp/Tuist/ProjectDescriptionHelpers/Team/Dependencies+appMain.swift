@@ -12,5 +12,6 @@ extension Dependencies {
         .feature("FeatureHome"),
         .core("CoreDomain"),
         .external("NetworkPipeline"),
+        .external("ObservabilityKit"),
     ]
 }

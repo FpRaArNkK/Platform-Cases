@@ -8,22 +8,109 @@
 import CoreDomain
 import Foundation
 import Network
+import ObservabilityKit
 
 struct NetworkBookFeedRepository: BookFeedRepository {
     private let service: any NetworkServiceProtocol
+    private let observability: Observability?
 
-    init(service: any NetworkServiceProtocol) {
+    init(
+        service: any NetworkServiceProtocol,
+        observability: Observability? = nil
+    ) {
         self.service = service
+        self.observability = observability
     }
 
     func fetchBookFeed() async throws -> [BookSummary] {
+        guard let observability else {
+            return try await performFetch()
+        }
+
+        let context = ObservabilityContext(
+            traceID: UUID().uuidString,
+            spanID: UUID().uuidString
+        )
+
+        return try await observability.withContext(context) {
+            await emitFetchStart(using: observability)
+
+            do {
+                let books = try await performFetch()
+                await emitFetchSuccess(using: observability, result: books.isEmpty ? "empty" : "success")
+                return books
+            } catch {
+                await emitFetchFailure(using: observability, error: error)
+                throw error
+            }
+        }
+    }
+
+    private func performFetch() async throws -> [BookSummary] {
         let responses = try await service.request(BookFeedTarget.feed, as: [BookFeedResponse].self)
         return responses.map(\.bookSummary)
+    }
+
+    private func emitFetchStart(using observability: Observability) async {
+        try? await observability.emit(
+            ObservabilityEvent(
+                name: "book_feed.fetch.start",
+                subsystem: "com.platform.app",
+                category: "NetworkBookFeedRepository",
+                attributes: requestAttributes
+            )
+        )
+    }
+
+    private func emitFetchSuccess(
+        using observability: Observability,
+        result: String
+    ) async {
+        var attributes = requestAttributes
+        attributes["result"] = .string(result)
+
+        try? await observability.emit(
+            ObservabilityEvent(
+                name: "book_feed.fetch.success",
+                subsystem: "com.platform.app",
+                category: "NetworkBookFeedRepository",
+                attributes: attributes
+            )
+        )
+    }
+
+    private func emitFetchFailure(
+        using observability: Observability,
+        error: Error
+    ) async {
+        var attributes = requestAttributes
+        attributes["error.kind"] = .string(error.observabilityKind)
+        if let code = error.observabilityCode {
+            attributes["error.code"] = .number(code)
+        }
+
+        try? await observability.emit(
+            ObservabilityEvent(
+                name: "book_feed.fetch.failure",
+                subsystem: "com.platform.app",
+                category: "NetworkBookFeedRepository",
+                level: .error,
+                attributes: attributes
+            )
+        )
+    }
+
+    private var requestAttributes: [String: ObservabilityEvent.AttributeValue] {
+        [
+            "http.method": .string("GET"),
+            "url.host": .string(BookFeedTarget.feed.baseURL.host() ?? ""),
+            "url.path_template": .string(BookFeedTarget.feed.path),
+        ]
     }
 }
 
 extension NetworkBookFeedRepository {
-    static func stubbed() -> NetworkBookFeedRepository {
+    static func stubbed(observability: Observability? = nil) -> NetworkBookFeedRepository {
         BookFeedURLProtocolStub.setRequestHandler { request in
             let response = HTTPURLResponse(
                 url: request.url ?? BookFeedTarget.feed.baseURL,
@@ -48,7 +135,72 @@ extension NetworkBookFeedRepository {
             )
         )
 
-        return NetworkBookFeedRepository(service: service)
+        return NetworkBookFeedRepository(
+            service: service,
+            observability: observability
+        )
+    }
+}
+
+private extension Error {
+    var observabilityKind: String {
+        guard let networkError = self as? NetworkError else {
+            return "unknown"
+        }
+
+        switch networkError {
+        case .clientError:
+            return "client_error"
+        case .badRequest:
+            return "bad_request"
+        case .unauthorized:
+            return "unauthorized"
+        case .forbidden:
+            return "forbidden"
+        case .notFound:
+            return "not_found"
+        case .conflict:
+            return "conflict"
+        case .serverError:
+            return "server_error"
+        case .timeout:
+            return "timeout"
+        case .noInternet:
+            return "no_internet"
+        case .decodingError:
+            return "decoding_error"
+        case .encodingFailed:
+            return "encoding_failed"
+        case .unknown:
+            return "unknown"
+        }
+    }
+
+    var observabilityCode: Double? {
+        guard let networkError = self as? NetworkError else {
+            return nil
+        }
+
+        switch networkError {
+        case .clientError(let statusCode, _):
+            return Double(statusCode)
+        case .badRequest:
+            return 400
+        case .unauthorized:
+            return 401
+        case .forbidden:
+            return 403
+        case .notFound:
+            return 404
+        case .conflict:
+            return 409
+        case .serverError(let statusCode, _):
+            return Double(statusCode)
+        case .unknown(let statusCode, _):
+            return statusCode.map(Double.init)
+        case .timeout, .noInternet, .decodingError, .encodingFailed:
+            return nil
+        }
     }
 }
 

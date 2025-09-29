@@ -13,5 +13,6 @@ let package = Package(
     name: "SampleAppDependencies",
     dependencies: [
         .package(path: "../../NetworkPipeline"),
+        .package(path: "../../ObservabilityKit"),
     ]
 )
