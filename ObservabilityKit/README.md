@@ -1,9 +1,12 @@
 # ObservabilityKit
 
-- Problem: Cross-pipeline observability had no single schema and no regression-proof policy for identity/PII.
-- Decision: O1 fixes a JSON line event contract with `trace_id`/`span_id`, naming rules, allowlist attrs, and denylist-first PII policy.
-- Trade-off: Strict policy can drop or reject useful debug fields unless they are explicitly promoted to the allowlist.
-- Proof: O1 contract/policy/negative/resilience tests (`O1-CT/PP/NEG/RS`) validate schema, identity, PII, and concurrency safety.
+ObservabilityKit emits logs, metrics, and spans as single-line JSON envelopes.
+
+- `emit` validates the event name, required fields, and trace/span identity before encoding.
+- Attributes pass through an allowlist and denylist policy before they reach the serialized output.
+- `lineHandler` receives the encoded line after validation succeeds, and `emit` also returns that same line to the caller.
+
+The default configuration keeps a fixed schema version, uses `trace_id` and `span_id` for identity, and treats denylisted keys as PII violations by default.
 
 ## Integration (SwiftPM)
 
@@ -15,7 +18,9 @@
 ```swift
 import ObservabilityKit
 
-let observability = Observability()
+let observability = Observability { encodedLine in
+    print(encodedLine)
+}
 let context = ObservabilityContext(traceID: "trace-123", spanID: "span-abc")
 
 try await observability.withContext(context) {
@@ -33,6 +38,13 @@ try await observability.withContext(context) {
     )
 }
 ```
+
+## Behavior Notes
+
+- Event names must use two or three lowercase dot-separated segments such as `network.request.start`.
+- Span events require both context identity and `duration_ms`.
+- Metric names ending in `_ms` require `duration_ms`; other metric names must not include it.
+- Non-allowlisted attributes are dropped, and denylisted attributes fail fast in the default configuration.
 
 ## Example JSON lines
 

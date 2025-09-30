@@ -2,16 +2,20 @@ import Foundation
 import XCTest
 @testable import ObservabilityKit
 
-func decodeJSONLine(_ line: String) throws -> [String: Any] {
-    let data = Data(line.utf8)
-    let raw = try JSONSerialization.jsonObject(with: data)
-    guard let dictionary = raw as? [String: Any] else {
+func decodeEnvelopeLine(_ serializedLine: String) throws -> [String: Any] {
+    let encodedData = Data(serializedLine.utf8)
+    let rawPayload = try JSONSerialization.jsonObject(with: encodedData)
+    guard let envelope = rawPayload as? [String: Any] else {
         throw NSError(domain: "ObservabilityKitTests", code: 1)
     }
-    return dictionary
+    return envelope
 }
 
-func assertISO8601Date(_ value: String, file: StaticString = #filePath, line: UInt = #line) {
+func assertFractionalSecondTimestamp(
+    _ value: String,
+    file: StaticString = #filePath,
+    line: UInt = #line
+) {
     let formatter = ISO8601DateFormatter()
     formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     XCTAssertNotNil(formatter.date(from: value), file: file, line: line)

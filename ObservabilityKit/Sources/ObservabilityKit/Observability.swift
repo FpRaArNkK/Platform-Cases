@@ -1,6 +1,8 @@
 import Foundation
 
+/// Validates, filters, and serializes observability records into a single JSON line.
 public actor Observability {
+    /// Receives the serialized envelope after validation and policy filtering succeed.
     public typealias LineHandler = @Sendable (String) async -> Void
 
     public enum Failure: Error, Sendable, Equatable {
@@ -10,6 +12,7 @@ public actor Observability {
         case piiViolation(String)
     }
 
+    /// Runtime policy that controls emission, sampling, and attribute filtering.
     public struct Configuration: Sendable, Equatable {
         public enum PIIViolationMode: Sendable, Equatable {
             case strictFail
@@ -36,6 +39,7 @@ public actor Observability {
             self.denylistPatterns = denylistPatterns
         }
 
+        /// Default schema and filtering policy used by the current package contract.
         public static var o1Baseline: Configuration {
             Configuration(
                 isEnabled: true,
@@ -74,7 +78,7 @@ public actor Observability {
     @TaskLocal
     private static var scopedContext: ObservabilityContext?
 
-    private struct Envelope: Encodable {
+    private struct EncodedEnvelope: Encodable {
         let v: Int
         let ts: String
         let kind: String
@@ -140,6 +144,7 @@ public actor Observability {
         configuration.piiViolationMode = mode
     }
 
+    /// Applies trace and span identity to emissions created inside the async operation scope.
     public func withContext<T>(
         _ context: ObservabilityContext,
         operation: @Sendable () async throws -> T
@@ -149,6 +154,7 @@ public actor Observability {
         }
     }
 
+    /// Applies trace and span identity to emissions created inside the async operation scope.
     public static func withContext<T>(
         _ context: ObservabilityContext,
         operation: @Sendable () async throws -> T
@@ -158,9 +164,10 @@ public actor Observability {
         }
     }
 
+    /// Returns the serialized JSON line unless emission is disabled, cancelled, or sampled out.
     @discardableResult
     public func emit(
-        _ event: ObservabilityEvent,
+        _ record: ObservabilityEvent,
         context explicitContext: ObservabilityContext? = nil
     ) async throws -> String? {
         guard configuration.isEnabled else {
@@ -171,45 +178,45 @@ public actor Observability {
             return nil
         }
 
-        guard shouldEmitBySampling() else {
+        guard passesSamplingGate() else {
             return nil
         }
 
-        let context = explicitContext ?? Self.scopedContext
-        if let context {
-            guard !context.traceID.isEmpty, !context.spanID.isEmpty else {
+        let resolvedContext = explicitContext ?? Self.scopedContext
+        if let resolvedContext {
+            guard !resolvedContext.traceID.isEmpty, !resolvedContext.spanID.isEmpty else {
                 throw Failure.missingIdentity
             }
         }
 
-        try validateEvent(event, context: context)
+        try validateEmissionInput(record, context: resolvedContext)
 
-        let sanitizedAttrs = try sanitizeAttributes(event.attributes)
+        let filteredAttributes = try filterAllowedAttributes(record.attributes)
 
-        let envelope = Envelope(
-            v: event.schemaVersion,
-            ts: timestampFormatter.string(from: event.timestamp),
-            kind: event.kind.rawValue,
-            name: event.name,
-            subsystem: event.subsystem,
-            category: event.category,
-            traceID: context?.traceID,
-            spanID: context?.spanID,
-            level: event.level.rawValue,
-            attrs: sanitizedAttrs.isEmpty ? nil : sanitizedAttrs,
-            durationMS: event.durationMS
+        let encodedEnvelope = EncodedEnvelope(
+            v: record.schemaVersion,
+            ts: timestampFormatter.string(from: record.timestamp),
+            kind: record.kind.rawValue,
+            name: record.name,
+            subsystem: record.subsystem,
+            category: record.category,
+            traceID: resolvedContext?.traceID,
+            spanID: resolvedContext?.spanID,
+            level: record.level.rawValue,
+            attrs: filteredAttributes.isEmpty ? nil : filteredAttributes,
+            durationMS: record.durationMS
         )
 
-        let data = try encoder.encode(envelope)
-        guard let line = String(data: data, encoding: .utf8) else {
+        let encodedData = try encoder.encode(encodedEnvelope)
+        guard let serializedLine = String(data: encodedData, encoding: .utf8) else {
             throw Failure.invalidField("json_encoding")
         }
 
-        await lineHandler(line)
-        return line
+        await lineHandler(serializedLine)
+        return serializedLine
     }
 
-    private func shouldEmitBySampling() -> Bool {
+    private func passesSamplingGate() -> Bool {
         let rate = configuration.sampleRate
         guard rate > 0 else {
             return false
@@ -219,39 +226,42 @@ public actor Observability {
         }
 
         samplingCounter &+= 1
-        let bucket = Double(samplingCounter % 10_000) / 10_000
-        return bucket < rate
+        let sampleBucket = Double(samplingCounter % 10_000) / 10_000
+        return sampleBucket < rate
     }
 
-    private func validateEvent(_ event: ObservabilityEvent, context: ObservabilityContext?) throws {
-        guard event.schemaVersion > 0 else {
+    private func validateEmissionInput(
+        _ record: ObservabilityEvent,
+        context: ObservabilityContext?
+    ) throws {
+        guard record.schemaVersion > 0 else {
             throw Failure.invalidField("schemaVersion")
         }
 
-        try validateName(event.name)
+        try validateEventName(record.name)
 
-        guard !event.subsystem.isEmpty else {
+        guard !record.subsystem.isEmpty else {
             throw Failure.invalidField("subsystem")
         }
 
-        guard !event.category.isEmpty else {
+        guard !record.category.isEmpty else {
             throw Failure.invalidField("category")
         }
 
-        if event.kind == .metric {
-            try validateMetricEvent(event)
+        if record.kind == .metric {
+            try validateMetricEvent(record)
             return
         }
 
-        if event.kind == .span {
+        if record.kind == .span {
             guard let context else {
                 throw Failure.missingIdentity
             }
-            try validateSpanEvent(event, context: context)
+            try validateSpanEvent(record, context: context)
         }
     }
 
-    private func validateName(_ name: String) throws {
+    private func validateEventName(_ name: String) throws {
         let segments = name.split(separator: ".", omittingEmptySubsequences: false)
         guard segments.count == 2 || segments.count == 3 else {
             throw Failure.invalidEventName(name)
@@ -264,10 +274,10 @@ public actor Observability {
         }
     }
 
-    private func sanitizeAttributes(
+    private func filterAllowedAttributes(
         _ attributes: [String: ObservabilityEvent.AttributeValue]
     ) throws -> [String: ObservabilityEvent.AttributeValue] {
-        var sanitized: [String: ObservabilityEvent.AttributeValue] = [:]
+        var filteredAttributes: [String: ObservabilityEvent.AttributeValue] = [:]
 
         for (key, value) in attributes {
             let lowered = key.lowercased()
@@ -282,10 +292,10 @@ public actor Observability {
                 continue
             }
 
-            sanitized[key] = value
+            filteredAttributes[key] = value
         }
 
-        return sanitized
+        return filteredAttributes
     }
 
     private func validateMetricEvent(_ event: ObservabilityEvent) throws {
