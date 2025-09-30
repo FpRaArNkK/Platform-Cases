@@ -8,10 +8,28 @@
 import CoreDomain
 import Foundation
 import Network
+import ObservabilityKit
 import XCTest
 @testable import AppMain
 
 final class NetworkBookFeedRepositoryTests: XCTestCase {
+    func testBootstrapEmitsAppBootstrapEvent() async throws {
+        let recorder = ObservabilityLineRecorder()
+        let observability = makeObservability(recorder: recorder)
+
+        await SampleAppBootstrap.emit(using: observability)
+
+        let events = try await recorder.decodedEvents()
+
+        XCTAssertEqual(events.count, 1)
+        XCTAssertEqual(events[0].name, "app.bootstrap")
+        XCTAssertEqual(events[0].subsystem, "com.platform.app")
+        XCTAssertEqual(events[0].category, "AppMain")
+        XCTAssertEqual(events[0].attrs?["result"], .string("success"))
+        XCTAssertFalse((events[0].traceID ?? "").isEmpty)
+        XCTAssertFalse((events[0].spanID ?? "").isEmpty)
+    }
+
     func testFetchBookFeedMapsBooksWhenNetworkServiceReturnsSuccessPayload() async throws {
         BookFeedRepositoryURLProtocolStub.setRequestHandler { request in
             XCTAssertEqual(request.httpMethod, "GET")
@@ -113,6 +131,67 @@ final class NetworkBookFeedRepositoryTests: XCTestCase {
         XCTAssertEqual(books.map(\.id), ["book-1", "book-2"])
     }
 
+    func testFetchBookFeedEmitsStartAndSuccessEventsWithSharedTrace() async throws {
+        BookFeedRepositoryURLProtocolStub.setRequestHandler { request in
+            let response = HTTPURLResponse(
+                url: try XCTUnwrap(request.url),
+                statusCode: 200,
+                httpVersion: nil,
+                headerFields: ["Content-Type": "application/json"]
+            )!
+
+            return (response, StubBookFeedPayload.success)
+        }
+
+        let recorder = ObservabilityLineRecorder()
+        let repository = NetworkBookFeedRepository(
+            service: makeService(),
+            observability: makeObservability(recorder: recorder)
+        )
+
+        _ = try await repository.fetchBookFeed()
+
+        let events = try await recorder.decodedEvents()
+
+        XCTAssertEqual(events.map(\.name), ["book_feed.fetch.start", "book_feed.fetch.success"])
+        XCTAssertEqual(events[0].traceID, events[1].traceID)
+        XCTAssertEqual(events[0].spanID, events[1].spanID)
+        XCTAssertEqual(events[0].attrs?["http.method"], .string("GET"))
+        XCTAssertEqual(events[0].attrs?["url.host"], .string("sampleapp.platform-cases.dev"))
+        XCTAssertEqual(events[0].attrs?["url.path_template"], .string("/books/feed"))
+        XCTAssertEqual(events[1].attrs?["result"], .string("success"))
+    }
+
+    func testFetchBookFeedEmitsFailureEventWithAllowedErrorMetadata() async {
+        BookFeedRepositoryURLProtocolStub.setRequestHandler { request in
+            let response = HTTPURLResponse(
+                url: try XCTUnwrap(request.url),
+                statusCode: 404,
+                httpVersion: nil,
+                headerFields: ["Content-Type": "application/json"]
+            )!
+
+            return (response, StubBookFeedPayload.notFound)
+        }
+
+        let recorder = ObservabilityLineRecorder()
+        let repository = NetworkBookFeedRepository(
+            service: makeService(),
+            observability: makeObservability(recorder: recorder)
+        )
+
+        do {
+            _ = try await repository.fetchBookFeed()
+            XCTFail("Expected fetchBookFeed to throw")
+        } catch {
+            let events = try? await recorder.decodedEvents()
+            XCTAssertEqual(events?.map(\.name), ["book_feed.fetch.start", "book_feed.fetch.failure"])
+            XCTAssertEqual(events?[1].attrs?["error.kind"], .string("not_found"))
+            XCTAssertEqual(events?[1].attrs?["error.code"], .number(404))
+            XCTAssertNil(events?[1].attrs?["message"])
+        }
+    }
+
     private func makeService() -> any NetworkServiceProtocol {
         NetworkServiceFactory().make(
             configuration: .production(
@@ -127,6 +206,12 @@ final class NetworkBookFeedRepositoryTests: XCTestCase {
                 }
             )
         )
+    }
+
+    private func makeObservability(recorder: ObservabilityLineRecorder) -> Observability {
+        Observability(configuration: .o1Baseline) { line in
+            await recorder.record(line)
+        }
     }
 }
 
@@ -252,5 +337,75 @@ private final class BookFeedRepositoryURLProtocolStub: URLProtocol, @unchecked S
         }
 
         return try requestHandler(request)
+    }
+}
+
+private actor ObservabilityLineRecorder {
+    private var lines: [String] = []
+
+    func record(_ line: String) {
+        lines.append(line)
+    }
+
+    func decodedEvents() throws -> [CapturedObservabilityEvent] {
+        try lines.map(CapturedObservabilityEvent.decode)
+    }
+}
+
+private struct CapturedObservabilityEvent: Decodable, Equatable {
+    let name: String
+    let subsystem: String
+    let category: String
+    let traceID: String?
+    let spanID: String?
+    let attrs: [String: CapturedObservabilityValue]?
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case subsystem
+        case category
+        case traceID = "trace_id"
+        case spanID = "span_id"
+        case attrs
+    }
+
+    static func decode(_ line: String) throws -> CapturedObservabilityEvent {
+        try JSONDecoder().decode(
+            CapturedObservabilityEvent.self,
+            from: Data(line.utf8)
+        )
+    }
+}
+
+private enum CapturedObservabilityValue: Decodable, Equatable {
+    case string(String)
+    case number(Double)
+    case bool(Bool)
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+
+        if let string = try? container.decode(String.self) {
+            self = .string(string)
+            return
+        }
+
+        if let number = try? container.decode(Double.self) {
+            self = .number(number)
+            return
+        }
+
+        if let bool = try? container.decode(Bool.self) {
+            self = .bool(bool)
+            return
+        }
+
+        throw DecodingError.typeMismatch(
+            CapturedObservabilityValue.self,
+            DecodingError.Context(
+                codingPath: decoder.codingPath,
+                debugDescription: "Unsupported observability attribute value"
+            )
+        )
     }
 }
