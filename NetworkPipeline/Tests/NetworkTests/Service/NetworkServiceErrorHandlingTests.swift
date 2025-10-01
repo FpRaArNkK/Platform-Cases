@@ -1,12 +1,11 @@
 import XCTest
 @testable import Network
 
-/// Senior Audit 보강 테스트 (SA-10~14, SA-16, TG-1, TG-5)
-final class AuditTests: XCTestCase {
+final class NetworkServiceErrorHandlingTests: XCTestCase {
 
     // MARK: - Test Helpers
 
-    struct MockTarget: TargetType {
+    struct ServiceTarget: TargetType {
         var baseURL: URL { URL(string: "https://api.example.com")! }
         var path: String { "/test" }
         var method: HTTPMethod { .get }
@@ -14,12 +13,12 @@ final class AuditTests: XCTestCase {
         var headers: [String: String]? { nil }
     }
 
-    struct TestModel: Codable, Equatable {
+    struct UserResponse: Codable, Equatable {
         let id: Int
         let name: String
     }
 
-    private func makeHTTP200() -> HTTPURLResponse {
+    private func makeOKResponse() -> HTTPURLResponse {
         HTTPURLResponse(
             url: URL(string: "https://api.example.com/test")!,
             statusCode: 200,
@@ -28,80 +27,70 @@ final class AuditTests: XCTestCase {
         )!
     }
 
-    // MARK: - ST-001: Retry 성공 시나리오 (TG-1)
+    // MARK: - Retry
 
-    func test_ST_001_retrySuccess() async throws {
-        // Given: 1번째 timeout, 2번째 성공
+    func test_requestRetriesAndReturnsDecodedValue() async throws {
         let stubSession = StubURLSession()
-        let testModel = TestModel(id: 1, name: "Retry")
-        let validJSON = try JSONEncoder().encode(testModel)
-        let http200 = makeHTTP200()
+        let expectedUser = UserResponse(id: 1, name: "Retry")
+        let successfulResponseData = try JSONEncoder().encode(expectedUser)
+        let okResponse = makeOKResponse()
 
         stubSession.responsesPerCall = [
             (data: nil, response: nil, error: URLError(.timedOut)),
-            (data: validJSON, response: http200, error: nil)
+            (data: successfulResponseData, response: okResponse, error: nil)
         ]
 
         let retryInterceptor = RetryInterceptor(maxRetryCount: 3)
         let pipeline = InterceptorPipeline(interceptors: [retryInterceptor])
         let service = NetworkService(session: stubSession, pipeline: pipeline, decoderFactory: { JSONDecoder() })
 
-        // When: request 호출
-        let result = try await service.request(MockTarget(), as: TestModel.self)
+        let decodedUser = try await service.request(ServiceTarget(), as: UserResponse.self)
 
-        // Then: 성공 + 2회 호출
-        XCTAssertEqual(result, testModel)
+        XCTAssertEqual(decodedUser, expectedUser)
         XCTAssertEqual(stubSession.callCount, 2)
     }
 
-    // MARK: - ST-002: DecodingError 래핑 (TG-5)
+    // MARK: - Mapping
 
-    func test_ST_002_decodingErrorWrapping() async throws {
-        // Given: 200 + invalid JSON
+    func test_requestWrapsDecodingErrorAsNetworkError() async throws {
         let stubSession = StubURLSession()
         stubSession.stubbedData = Data("not json".utf8)
-        stubSession.stubbedResponse = makeHTTP200()
+        stubSession.stubbedResponse = makeOKResponse()
 
         let pipeline = InterceptorPipeline(interceptors: [])
         let service = NetworkService(session: stubSession, pipeline: pipeline, decoderFactory: { JSONDecoder() })
 
-        // When/Then: DecodingError → NetworkError.decodingError
         do {
-            _ = try await service.request(MockTarget(), as: TestModel.self)
-            XCTFail("Should throw NetworkError.decodingError")
+            _ = try await service.request(ServiceTarget(), as: UserResponse.self)
+            XCTFail("디코딩 실패는 NetworkError.decodingError로 감싸져야 한다.")
         } catch let error as NetworkError {
             if case .decodingError(let message) = error {
                 XCTAssertNotNil(message)
             } else {
-                XCTFail("Expected .decodingError, got \(error)")
+                XCTFail("기대한 오류는 .decodingError인데 \(error)가 반환됐습니다.")
             }
         } catch {
-            XCTFail("Expected NetworkError, got \(error)")
+            XCTFail("NetworkError가 필요하지만 \(error)가 반환됐습니다.")
         }
     }
 
-    // MARK: - FT-NEG-001: URLError 매핑 (SA-11)
-
-    func test_FT_NEG_001_urlErrorMapping() async throws {
-        // Given: URLError.timedOut
+    func test_requestMapsTimedOutURLErrorToTimeout() async throws {
         let stubSession = StubURLSession()
         stubSession.stubbedError = URLError(.timedOut)
 
         let pipeline = InterceptorPipeline(interceptors: [])
         let service = NetworkService(session: stubSession, pipeline: pipeline, decoderFactory: { JSONDecoder() })
 
-        // When/Then: URLError.timedOut → NetworkError.timeout
         do {
-            _ = try await service.request(MockTarget(), as: TestModel.self)
-            XCTFail("Should throw NetworkError.timeout")
+            _ = try await service.request(ServiceTarget(), as: UserResponse.self)
+            XCTFail("URLError.timedOut는 NetworkError.timeout으로 변환돼야 한다.")
         } catch let error as NetworkError {
             if case .timeout = error {
-                // Success: URLError.timedOut → NetworkError.timeout
             } else {
-                XCTFail("Expected .timeout, got \(error)")
+                XCTFail("기대한 오류는 .timeout인데 \(error)가 반환됐습니다.")
             }
         } catch {
-            XCTFail("Expected NetworkError, got \(error)")
+            XCTFail("NetworkError가 필요하지만 \(error)가 반환됐습니다.")
         }
     }
 }

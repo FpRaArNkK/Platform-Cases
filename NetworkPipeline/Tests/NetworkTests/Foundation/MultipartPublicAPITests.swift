@@ -4,26 +4,26 @@ import Network
 
 final class MultipartPublicAPITests: XCTestCase {
 
-    // MARK: - MP-001
+    // MARK: - Construction
 
-    func test_MP_001_multipartTypes_areConstructibleFromPublicAPI() {
-        let file = MultipartFile(
+    func test_multipartTypesAreConstructibleFromPublicAPI() {
+        let textFile = MultipartFile(
             fieldName: "file",
             fileName: "sample.txt",
             mimeType: "text/plain",
             data: Data("hello".utf8)
         )
-        let json = MultipartJSON(
+        let jsonPart = MultipartJSON(
             jsonName: "payload",
             data: Data("{\"key\":\"value\"}".utf8)
         )
 
-        XCTAssertEqual(file.fieldName, "file")
-        XCTAssertEqual(file.fileName, "sample.txt")
-        XCTAssertEqual(file.mimeType, "text/plain")
-        XCTAssertEqual(file.data, Data("hello".utf8))
+        XCTAssertEqual(textFile.fieldName, "file")
+        XCTAssertEqual(textFile.fileName, "sample.txt")
+        XCTAssertEqual(textFile.mimeType, "text/plain")
+        XCTAssertEqual(textFile.data, Data("hello".utf8))
 
-        XCTAssertEqual(json.jsonName, "payload")
-        XCTAssertEqual(json.data, Data("{\"key\":\"value\"}".utf8))
+        XCTAssertEqual(jsonPart.jsonName, "payload")
+        XCTAssertEqual(jsonPart.data, Data("{\"key\":\"value\"}".utf8))
     }
 }

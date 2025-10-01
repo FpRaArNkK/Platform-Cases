@@ -19,11 +19,11 @@ final class FakeNetworkService: NetworkServiceProtocol, @unchecked Sendable {
         requestCallCount += 1
         lastTarget = target
 
-        guard let result = stubbedResult else {
+        guard let stubbedOutcome = stubbedResult else {
             fatalError("FakeNetworkService: stubbedResult가 설정되지 않았습니다.")
         }
 
-        switch result {
+        switch stubbedOutcome {
         case .success(let value):
             guard let typedValue = value as? T else {
                 fatalError("FakeNetworkService: stubbedResult 타입이 \(T.self)와 일치하지 않습니다.")

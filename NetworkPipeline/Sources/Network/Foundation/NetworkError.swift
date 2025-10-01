@@ -1,35 +1,35 @@
 import Foundation
 
-/// 네트워크 오류 정의 — HTTP 상태 코드 기반 분류만. UI side-effect 없음.
+/// 네트워크 계층이 외부로 전달하는 표준 오류 모델.
 public enum NetworkError: Error, Sendable {
 
-    // MARK: - Client Errors (400 ~ 499)
+    // MARK: - Client
     case clientError(statusCode: Int, message: String?)
-    case badRequest(message: String?)     // 400
-    case unauthorized(message: String?)   // 401
-    case forbidden(message: String?)      // 403
-    case notFound(message: String?)       // 404
-    case conflict(message: String?)       // 409
+    case badRequest(message: String?)
+    case unauthorized(message: String?)
+    case forbidden(message: String?)
+    case notFound(message: String?)
+    case conflict(message: String?)
 
-    // MARK: - Server Errors (500 ~ 599)
+    // MARK: - Server
     case serverError(statusCode: Int, message: String?)
 
-    // MARK: - Connection Errors
+    // MARK: - Connection
     case timeout
     case noInternet
 
-    // MARK: - Parsing Errors
+    // MARK: - Parsing
     case decodingError(message: String?)
     case encodingFailed(EncodingFailure)
 
-    // MARK: - Unknown Errors
+    // MARK: - Unknown
     case unknown(statusCode: Int?, message: String?)
 }
 
-// MARK: - StatusCode Factory (SA-3)
+// MARK: - HTTP Status Mapping
 
 extension NetworkError {
-    /// statusCode → case 단일 변환점
+    /// HTTP status code를 NetworkError case로 정리한다.
     static func from(statusCode: Int, message: String?) -> NetworkError {
         switch statusCode {
         case 400: return .badRequest(message: message)
@@ -44,10 +44,10 @@ extension NetworkError {
     }
 }
 
-// MARK: - URLError Factory (SA-11)
+// MARK: - URL Error Mapping
 
 extension NetworkError {
-    /// URLError → NetworkError 매핑
+    /// URLSession 계열 오류를 NetworkError로 통일한다.
     static func from(urlError: URLError) -> NetworkError {
         switch urlError.code {
         case .timedOut:

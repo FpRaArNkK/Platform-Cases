@@ -1,68 +1,64 @@
 import XCTest
 @testable import Network
 
-final class SendableTests: XCTestCase {
+final class RequestParameterBehaviorTests: XCTestCase {
 
-    // MARK: - SS-001: RequestParameters.queryItems apply 정상 동작
+    // MARK: - RequestParameters
 
-    func test_SS_001_urlEncodingWithQueryItems() throws {
+    func test_queryItemsApplyToURLRequest() throws {
         let url = URL(string: "https://example.com/api")!
         let request = URLRequest(url: url)
         let parameters = RequestParameters.queryItems(["key": "value"])
 
-        let result = try parameters.apply(to: request)
+        let configuredRequest = try parameters.apply(to: request)
 
-        XCTAssertTrue(result.url?.absoluteString.contains("key=value") == true)
+        XCTAssertTrue(configuredRequest.url?.absoluteString.contains("key=value") == true)
     }
 
-    // MARK: - SS-002: RequestParameters.jsonBody apply 정상 동작
-
-    func test_SS_002_jsonEncodingWithDataBody() throws {
+    func test_jsonBodyApplySetsBodyAndContentType() throws {
         let url = URL(string: "https://example.com/api")!
         let request = URLRequest(url: url)
         let body = Data("{\"name\":\"test\"}".utf8)
         let parameters = RequestParameters.jsonBody(body)
 
-        let result = try parameters.apply(to: request)
+        let configuredRequest = try parameters.apply(to: request)
 
-        XCTAssertEqual(result.httpBody, body)
-        XCTAssertEqual(result.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        XCTAssertEqual(configuredRequest.httpBody, body)
+        XCTAssertEqual(configuredRequest.value(forHTTPHeaderField: "Content-Type"), "application/json")
     }
 
-    // MARK: - SS-003: RequestTask.requestParameters configureURLRequest 정상
+    // MARK: - RequestTask
 
-    func test_SS_003_requestParametersDelegatesEncoding() throws {
+    func test_requestTaskDelegatesQueryEncodingToRequestParameters() throws {
         let url = URL(string: "https://example.com/api")!
         let request = URLRequest(url: url)
         let task = RequestTask.requestParameters(.queryItems(["q": "swift"]))
 
-        let result = try task.configureURLRequest(request)
+        let configuredRequest = try task.configureURLRequest(request)
 
-        XCTAssertTrue(result.url?.absoluteString.contains("q=swift") == true)
+        XCTAssertTrue(configuredRequest.url?.absoluteString.contains("q=swift") == true)
     }
 
-    // MARK: - SS-004: RequestTask.requestParameters jsonBody configureURLRequest 정상
-
-    func test_SS_004_requestJSONBodySetsBodyAndContentType() throws {
+    func test_requestTaskDelegatesJSONBodyToRequestParameters() throws {
         let url = URL(string: "https://example.com/api")!
         let request = URLRequest(url: url)
         let body = Data("{\"id\":1}".utf8)
         let task = RequestTask.requestParameters(.jsonBody(body))
 
-        let result = try task.configureURLRequest(request)
+        let configuredRequest = try task.configureURLRequest(request)
 
-        XCTAssertEqual(result.httpBody, body)
-        XCTAssertEqual(result.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        XCTAssertEqual(configuredRequest.httpBody, body)
+        XCTAssertEqual(configuredRequest.value(forHTTPHeaderField: "Content-Type"), "application/json")
     }
 
-    // MARK: - SS-005: MultipartJSON(data:) multipart body 구성 정상
+    // MARK: - Multipart
 
-    func test_SS_005_multipartContainsJsonPart() throws {
+    func test_multipartUploadIncludesJSONPart() throws {
         let url = URL(string: "https://example.com/upload")!
         let request = URLRequest(url: url)
 
         let jsonItem = MultipartJSON(jsonName: "payload", data: Data("{\"id\":1}".utf8))
-        let file = MultipartFile(
+        let textFile = MultipartFile(
             fieldName: "file",
             fileName: "a.txt",
             mimeType: "text/plain",
@@ -71,22 +67,22 @@ final class SendableTests: XCTestCase {
 
         let task = RequestTask.uploadMultipart(
             jsons: [jsonItem],
-            files: [file],
+            files: [textFile],
             additionalFields: ["meta": "ok"]
         )
 
-        let result = try task.configureURLRequest(request)
-        let contentType = result.value(forHTTPHeaderField: "Content-Type") ?? ""
-        let bodyString = String(data: result.httpBody ?? Data(), encoding: .utf8) ?? ""
+        let configuredRequest = try task.configureURLRequest(request)
+        let contentType = configuredRequest.value(forHTTPHeaderField: "Content-Type") ?? ""
+        let bodyText = String(data: configuredRequest.httpBody ?? Data(), encoding: .utf8) ?? ""
 
         XCTAssertTrue(contentType.hasPrefix("multipart/form-data; boundary="))
-        XCTAssertTrue(bodyString.contains("name=\"payload\""))
-        XCTAssertTrue(bodyString.contains("{\"id\":1}"))
+        XCTAssertTrue(bodyText.contains("name=\"payload\""))
+        XCTAssertTrue(bodyText.contains("{\"id\":1}"))
     }
 
-    // MARK: - SS-006: TargetType Sendable 경계 전달
+    // MARK: - Sendable Boundary
 
-    func test_SS_006_targetTypeCrossesTaskBoundary() async {
+    func test_targetTypeCanCrossTaskBoundary() async {
         struct SendableTarget: TargetType {
             var baseURL: URL { URL(string: "https://example.com")! }
             var path: String { "/sendable" }
@@ -101,15 +97,15 @@ final class SendableTests: XCTestCase {
         XCTAssertEqual(path, "/sendable")
     }
 
-    // MARK: - SS-NEG-001: invalid URL 시 RequestParameters.ApplyError.invalidURL throw
+    // MARK: - Negative Case
 
-    func test_SS_NEG_001_urlEncodingThrowsOnInvalidURL() {
+    func test_queryItemsThrowInvalidURLWhenRequestURLIsMissing() {
         var request = URLRequest(url: URL(string: "https://example.com")!)
         request.url = nil
 
         XCTAssertThrowsError(try RequestParameters.queryItems(["k": "v"]).apply(to: request)) { error in
             guard case RequestParameters.ApplyError.invalidURL = error else {
-                XCTFail("Expected RequestParameters.ApplyError.invalidURL, got \(error)")
+                XCTFail("기대한 오류는 RequestParameters.ApplyError.invalidURL인데 \(error)가 반환됐습니다.")
                 return
             }
         }

@@ -1,31 +1,27 @@
 import XCTest
 @testable import Network
 
-final class IntegrationTests: XCTestCase {
+final class NetworkIntegrationTests: XCTestCase {
 
-    // MARK: - EF-001: EncodingFailure integration test
+    // MARK: - Encoding Failure
 
-    func test_EF_001_encodingFailureIntegration() throws {
-        // Given: invalid URL을 가진 RequestTask
+    func test_encodingFailuresCanBeWrappedAsNetworkErrors() throws {
         let url = URL(string: "https://example.com")!
         var request = URLRequest(url: url)
         request.url = nil
 
         let task = RequestTask.requestParameters(.queryItems(["key": "value"]))
 
-        // When: configureURLRequest 실행
-        // Then: EncodingFailure가 발생해야 함
         XCTAssertThrowsError(try task.configureURLRequest(request)) { error in
             guard case RequestParameters.ApplyError.invalidURL = error else {
-                XCTFail("Expected RequestParameters.ApplyError.invalidURL, got \(error)")
+                XCTFail("기대한 오류는 RequestParameters.ApplyError.invalidURL인데 \(error)가 반환됐습니다.")
                 return
             }
         }
 
-        // Verify: NetworkError.encodingFailed로 wrapping 가능
         do {
             _ = try task.configureURLRequest(request)
-            XCTFail("Should have thrown error")
+            XCTFail("잘못된 URL이면 configureURLRequest가 실패해야 한다.")
         } catch {
             let failure = EncodingFailure(message: error.localizedDescription)
             let networkError = NetworkError.encodingFailed(failure)
@@ -34,35 +30,30 @@ final class IntegrationTests: XCTestCase {
         }
     }
 
-    // MARK: - CT-001: RequestParameters consolidation test
+    // MARK: - Request Encoding
 
-    func test_CT_001_requestParametersConsolidation() throws {
+    func test_requestParametersRemainTheSingleEncodingEntryPoint() throws {
         let url = URL(string: "https://example.com/api")!
         let request = URLRequest(url: url)
 
-        // Test 1: queryItems → RequestTask.requestParameters
         let queryTask = RequestTask.requestParameters(.queryItems(["q": "swift"]))
-        let queryResult = try queryTask.configureURLRequest(request)
-        XCTAssertTrue(queryResult.url?.absoluteString.contains("q=swift") == true)
+        let queryRequest = try queryTask.configureURLRequest(request)
+        XCTAssertTrue(queryRequest.url?.absoluteString.contains("q=swift") == true)
 
-        // Test 2: jsonBody → RequestTask.requestParameters
         let body = Data("{\"name\":\"test\"}".utf8)
         let jsonTask = RequestTask.requestParameters(.jsonBody(body))
-        let jsonResult = try jsonTask.configureURLRequest(request)
-        XCTAssertEqual(jsonResult.httpBody, body)
-        XCTAssertEqual(jsonResult.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        let jsonRequest = try jsonTask.configureURLRequest(request)
+        XCTAssertEqual(jsonRequest.httpBody, body)
+        XCTAssertEqual(jsonRequest.value(forHTTPHeaderField: "Content-Type"), "application/json")
 
-        // Test 3: RequestTask case가 1개로 통합되었는지 확인
-        // (기존의 .requestJSONBody는 삭제되었음)
         let mirror = Mirror(reflecting: queryTask)
         let caseName = String(describing: mirror.children.first?.label ?? "")
         XCTAssertTrue(caseName.contains("requestParameters") || mirror.children.isEmpty)
     }
 
-    // MARK: - DF-001: decoderFactory Sendable test
+    // MARK: - Decoder Factory
 
-    func test_DF_001_decoderFactorySendable() async throws {
-        // Given: decoderFactory를 사용하는 NetworkService
+    func test_decoderFactoryCanCrossSendableBoundary() async throws {
         let stubSession = StubURLSession()
         stubSession.stubbedData = Data("{\"value\":\"test\"}".utf8)
         stubSession.stubbedResponse = HTTPURLResponse(
@@ -73,23 +64,22 @@ final class IntegrationTests: XCTestCase {
         )!
 
         let pipeline = InterceptorPipeline(interceptors: [])
-        
-        // decoderFactory는 @Sendable 클로저
+
         let decoderFactory: @Sendable () -> JSONDecoder = {
-            return JSONDecoder(setting: .defaultSetting)
+            JSONDecoder(setting: .defaultSetting)
         }
-        
+
         let service = NetworkService(
             session: stubSession,
             pipeline: pipeline,
             decoderFactory: decoderFactory
         )
 
-        struct TestResponse: Decodable {
+        struct DecodedValueResponse: Decodable {
             let value: String
         }
 
-        struct TestTarget: TargetType {
+        struct ServiceTarget: TargetType {
             var baseURL: URL { URL(string: "https://example.com")! }
             var path: String { "/test" }
             var method: HTTPMethod { .get }
@@ -97,12 +87,10 @@ final class IntegrationTests: XCTestCase {
             var headers: [String: String]? { nil }
         }
 
-        // When: Task boundary를 넘어 호출
-        let result = try await Task {
-            try await service.request(TestTarget(), as: TestResponse.self)
+        let decodedResponse = try await Task {
+            try await service.request(ServiceTarget(), as: DecodedValueResponse.self)
         }.value
 
-        // Then: 정상적으로 디코딩됨
-        XCTAssertEqual(result.value, "test")
+        XCTAssertEqual(decodedResponse.value, "test")
     }
 }

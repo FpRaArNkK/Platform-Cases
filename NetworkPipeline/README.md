@@ -1,18 +1,26 @@
 # NetworkPipeline
 
-SwiftPM 기반 iOS 네트워크 코어 모듈이다.
+SwiftPM으로 배포하는 iOS 네트워크 코어 모듈이다.
+외부 모듈은 `import Network`만으로 `TargetType`, `RequestTask`, `NetworkServiceProtocol`, `NetworkServiceFactory`를 사용한다.
+내부 요청 흐름은 `build → adapt → execute → validate → decode` 순서로 고정한다.
 
-- 5-step flow: build → adapt → execute → validate → decode
-- Interceptor/Pipeline은 `package` 경계로 숨기고, 외부에는 최소 Public API만 노출한다.
+## Boundary
 
-## Integration (SwiftPM)
+- `Interceptor`/`InterceptorPipeline`은 외부로 노출하지 않는다. (`package` 유지)
+- 확장이 필요하면 아래 두 경로 중 하나로만 진행한다.
+  1. `NetworkServiceFactory.Configuration` 옵션 확장
+  2. Network 모듈 내부 구현 추가
+
+## Usage
+
+### Integration
 
 - Product: `NetworkPipeline`
 - Import: `import Network`
 
-## Quick Start
+### Quick Start
 
-### 1) TargetType 구현
+### 1. Target 정의
 
 ```swift
 import Foundation
@@ -26,7 +34,7 @@ struct UserProfileTarget: TargetType {
 }
 ```
 
-### 2) Service 생성 (Factory + Config)
+### 2. Service 생성
 
 ```swift
 import Network
@@ -40,16 +48,16 @@ let service = factory.make(
 )
 ```
 
-### 3) Request 실행
+### 3. Request 실행
 
 ```swift
 struct UserProfile: Decodable { let id: Int }
 let profile = try await service.request(UserProfileTarget(), as: UserProfile.self)
 ```
 
-## Configuration Notes
+### Configuration
 
-### Auth scheme / header field 커스터마이즈
+### Auth 헤더 커스터마이즈
 
 ```swift
 let config = NetworkServiceFactory.Configuration.production(
@@ -61,7 +69,7 @@ let config = NetworkServiceFactory.Configuration.production(
 )
 ```
 
-### JSONDecoder 기본값과 커스터마이즈
+### JSONDecoder 커스터마이즈
 
 - 기본 정책
   - `dateDecodingStrategy = .iso8601`
@@ -79,19 +87,12 @@ let config = NetworkServiceFactory.Configuration.production(
 )
 ```
 
-## Boundary Policy (중요)
-
-- `Interceptor`/`InterceptorPipeline`은 외부로 노출하지 않는다. (`package` 유지)
-- 확장 요구는 아래 2가지 경로만 허용한다.
-  1) `NetworkServiceFactory.Configuration` 옵션 확장(정책 표준화)  
-  2) Network 모듈 PR로 구현체 추가(내부 구현으로 흡수)
-
-## Testing
+### Testing
 
 외부 모듈은 `NetworkServiceProtocol`에 의존하고, 테스트에서는 해당 프로토콜을 직접 구현한 Fake로 대체한다.
 
 ## Validation
 
 ```sh
-swift test
+swift test --package-path NetworkPipeline
 ```

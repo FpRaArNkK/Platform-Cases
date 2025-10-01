@@ -1,12 +1,9 @@
 import Foundation
 
-/// URLSession 추상화 프로토콜 (테스트 DI용)
+/// URLSession을 테스트 더블로 바꿔 끼우기 위한 최소 세션 추상화.
 package protocol URLSessionProtocol: Sendable {
-    /// 네트워크 요청을 수행하여 데이터와 응답을 반환
-    /// - Parameter request: URLRequest
-    /// - Returns: (Data, URLResponse) 튜플
+    /// 요청을 보내고 원본 데이터와 응답을 그대로 돌려준다.
     func data(for request: URLRequest) async throws -> (Data, URLResponse)
 }
 
-/// URLSession이 URLSessionProtocol을 자동 충족하도록 extension
 extension URLSession: URLSessionProtocol {}

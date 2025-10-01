@@ -3,7 +3,7 @@ import XCTest
 
 final class RetryGuardTests: XCTestCase {
 
-    struct MockTarget: TargetType {
+    struct ServiceTarget: TargetType {
         var baseURL: URL { URL(string: "https://api.example.com")! }
         var path: String { "/test" }
         var method: HTTPMethod { .get }
@@ -11,42 +11,39 @@ final class RetryGuardTests: XCTestCase {
         var headers: [String: String]? { nil }
     }
 
-    // MARK: - RG-001
+    // MARK: - Retry Limit Guard
 
-    func test_RG_001_shouldNotCallRetryAfterCapReached() async throws {
-        // Given: maxRetries = 1, always timeout
+    func test_retryIsNotConsultedAfterRetryLimitIsReached() async throws {
         let stubSession = StubURLSession()
         stubSession.stubbedError = URLError(.timedOut)
 
-        let spy = SpyInterceptor(label: "n9-cap-guard", priority: .normal, maxRetryCount: 1)
-        spy.retryResult = true
+        let retrySpy = SpyInterceptor(label: "retry-cap-guard", priority: .normal, maxRetryCount: 1)
+        retrySpy.retryResult = true
 
-        let pipeline = InterceptorPipeline(interceptors: [spy])
+        let pipeline = InterceptorPipeline(interceptors: [retrySpy])
         let service = NetworkService(
             session: stubSession,
             pipeline: pipeline,
             decoderFactory: { JSONDecoder() }
         )
 
-        // When/Then: 최종 timeout throw
         do {
-            _ = try await service.request(MockTarget(), as: String.self)
-            XCTFail("[RG-001] maxRetries 도달 후 timeout 에러를 throw해야 함")
+            _ = try await service.request(ServiceTarget(), as: String.self)
+            XCTFail("재시도 상한에 도달하면 timeout 오류를 던져야 한다.")
         } catch let error as NetworkError {
             guard case .timeout = error else {
-                XCTFail("[RG-001] 기대값은 .timeout, 실제: \(error)")
+                XCTFail("기대한 오류는 .timeout인데 \(error)가 반환됐습니다.")
                 return
             }
         } catch {
-            XCTFail("[RG-001] 기대값은 NetworkError.timeout, 실제: \(error)")
+            XCTFail("기대한 오류는 NetworkError.timeout인데 \(error)가 반환됐습니다.")
         }
 
-        // Then: attempt 0에서만 retry 판정 호출, attempt 1(cap)에서는 호출 금지
-        XCTAssertEqual(stubSession.callCount, 2, "[RG-001] 네트워크 호출은 2회여야 함")
+        XCTAssertEqual(stubSession.callCount, 2, "재시도 상한이 1이면 네트워크 호출은 두 번이어야 한다.")
         XCTAssertEqual(
-            spy.retryCallCount,
+            retrySpy.retryCallCount,
             1,
-            "[RG-001] cap 도달 시 shouldRetry를 호출하면 안 됨"
+            "재시도 상한에 도달한 뒤에는 shouldRetry를 다시 호출하면 안 된다."
         )
     }
 }

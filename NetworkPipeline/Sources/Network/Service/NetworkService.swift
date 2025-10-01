@@ -1,16 +1,16 @@
 import Foundation
 
-/// 네트워크 서비스 구현 (Protocol-based DI)
+/// TargetType 요청을 실행하고 응답을 디코딩하는 기본 서비스 구현체.
 public final class NetworkService: NetworkServiceProtocol, Sendable {
     private let session: any URLSessionProtocol
     private let pipeline: InterceptorPipeline
     private let decoderFactory: @Sendable () -> JSONDecoder
 
-    /// 초기화
+    /// 세션, 내부 파이프라인, 디코더 전략을 묶어 요청 경로를 조립한다.
     /// - Parameters:
-    ///   - session: URLSession 또는 테스트용 Stub (기본값: URLSession.shared)
-    ///   - pipeline: Interceptor 파이프라인 (필수 주입)
-    ///   - decoderFactory: JSON 디코더 팩토리 (기본값: 기본 설정 디코더)
+    ///   - session: 실제 URLSession 또는 테스트용 세션 더블
+    ///   - pipeline: 요청 전후 훅을 처리하는 내부 파이프라인
+    ///   - decoderFactory: 응답 디코딩에 사용할 JSONDecoder 생성기
     package init(
         session: any URLSessionProtocol = URLSession.shared,
         pipeline: InterceptorPipeline,
@@ -21,36 +21,27 @@ public final class NetworkService: NetworkServiceProtocol, Sendable {
         self.decoderFactory = decoderFactory
     }
 
-    /// 네트워크 요청 수행 (5-step flow + retry 통합)
+    /// TargetType을 URLRequest로 바꿔 요청을 보내고, 성공 응답을 원하는 타입으로 디코딩한다.
     public func request<T: Decodable>(
         _ target: some TargetType,
         as type: T.Type
     ) async throws -> T {
-        let maxRetries = pipeline.getMaxRetryCount() ?? 0
+        let maximumRetryCount = pipeline.getMaxRetryCount() ?? 0
         var attempt = 0
 
         while true {
-            // SA-13: Cancellation check
             try Task.checkCancellation()
-
-            // SA-14: buildRequest 1회 (loop 상단, catch에서 재활용)
             let request = try buildRequest(from: target)
 
             do {
-                // Step 2: Adapt via Pipeline
                 let adaptedRequest = try await pipeline.adapt(request)
+                let (responseData, response) = try await session.data(for: adaptedRequest)
+                try await pipeline.validate(response, data: responseData)
 
-                // Step 3: Execute Network Call
-                let (data, response) = try await session.data(for: adaptedRequest)
-
-                // Step 4: Validate via Pipeline
-                try await pipeline.validate(response, data: data)
-
-                // Step 5: Decode — SA-10: DecodingError 래핑
                 do {
                     let decoder = decoderFactory()
-                    let decoded = try decoder.decode(T.self, from: data)
-                    return decoded
+                    let decodedValue = try decoder.decode(T.self, from: responseData)
+                    return decodedValue
                 } catch let decodingError as DecodingError {
                     throw NetworkError.decodingError(
                         message: decodingError.localizedDescription
@@ -58,21 +49,20 @@ public final class NetworkService: NetworkServiceProtocol, Sendable {
                 }
 
             } catch let urlError as URLError {
-                // SA-11: URLError → NetworkError 매핑
-                let networkError = NetworkError.from(urlError: urlError)
-                try await attemptRetryOrThrow(
+                let mappedError = NetworkError.from(urlError: urlError)
+                try await retryIfNeededOrThrow(
                     request: request,
-                    dueTo: networkError,
+                    dueTo: mappedError,
                     attempt: &attempt,
-                    maxRetries: maxRetries
+                    maximumRetryCount: maximumRetryCount
                 )
                 continue
             } catch {
-                try await attemptRetryOrThrow(
+                try await retryIfNeededOrThrow(
                     request: request,
                     dueTo: error,
                     attempt: &attempt,
-                    maxRetries: maxRetries
+                    maximumRetryCount: maximumRetryCount
                 )
                 continue
             }
@@ -81,19 +71,16 @@ public final class NetworkService: NetworkServiceProtocol, Sendable {
 
     // MARK: - Private Methods
 
-    /// URLRequest 생성 + Error Wrapping (SA-4)
+    /// TargetType을 URLRequest로 만들고 인코딩 실패를 NetworkError로 통일한다.
     private func buildRequest(from target: some TargetType) throws -> URLRequest {
-        // URL 구성
-        let url = target.baseURL.appendingPathComponent(target.path)
-        var request = URLRequest(url: url)
+        let requestURL = target.baseURL.appendingPathComponent(target.path)
+        var request = URLRequest(url: requestURL)
         request.httpMethod = target.method.rawValue
 
-        // Headers 설정
         target.headers?.forEach { key, value in
             request.setValue(value, forHTTPHeaderField: key)
         }
 
-        // RequestTask 적용 (EncodingError → NetworkError.encodingFailed 래핑)
         do {
             return try target.task.configureURLRequest(request)
         } catch {
@@ -102,25 +89,23 @@ public final class NetworkService: NetworkServiceProtocol, Sendable {
         }
     }
 
-    /// Exponential backoff delay 계산 (2^attempt * 100ms)
+    /// 재시도 회차에 따라 지수 백오프 지연을 계산한다.
     private func retryDelay(for attempt: Int) -> UInt64 {
-        let milliseconds = UInt64(100 * (1 << attempt))  // 100 * 2^attempt
-        return milliseconds * 1_000_000  // nanoseconds 변환
+        let milliseconds = UInt64(100 * (1 << attempt))
+        return milliseconds * 1_000_000
     }
 
-    /// retry 실행 또는 즉시 throw를 단일 경로로 고정한다. (SA-12, SA-20)
-    private func attemptRetryOrThrow(
+    /// 재시도 가능 여부와 상한을 한 곳에서 처리한다.
+    private func retryIfNeededOrThrow(
         request: URLRequest,
         dueTo error: Error,
         attempt: inout Int,
-        maxRetries: Int
+        maximumRetryCount: Int
     ) async throws {
-        // SA-20: retry cap은 Service 단일 책임
-        if attempt >= maxRetries {
+        if attempt >= maximumRetryCount {
             throw error
         }
 
-        // SA-12: shouldRetry 에러 전파
         let shouldRetry = try await pipeline.shouldRetry(request, dueTo: error, attempt: attempt)
         if shouldRetry {
             let delayNanoseconds = retryDelay(for: attempt)

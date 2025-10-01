@@ -32,12 +32,11 @@ final class PublicFactoryTests: XCTestCase {
         return URLSession(configuration: configuration)
     }
 
-    // MARK: - PUB-001: public-only import으로 Service 생성 가능
+    // MARK: - Public Construction
 
-    func test_PUB_001_factoryBuildsService_withoutTestableImport() {
-        // Given: public factory + debug configuration
+    func test_factoryBuildsServiceUsingOnlyPublicAPI() {
         let factory = NetworkServiceFactory()
-        let config = NetworkServiceFactory.Configuration.debug(
+        let debugConfiguration = NetworkServiceFactory.Configuration.debug(
             auth: .sessionID(tokenProvider: { "token" }),
             caching: .enabled(shouldForceRefresh: true),
             retry: .enabled(maxRetryCount: 2),
@@ -50,17 +49,14 @@ final class PublicFactoryTests: XCTestCase {
             }
         )
 
-        // When: build service via public-only API
-        let service: any NetworkServiceProtocol = factory.make(configuration: config)
+        let service: any NetworkServiceProtocol = factory.make(configuration: debugConfiguration)
 
-        // Then: concrete type is NetworkService (생성 경로 존재 자체가 핵심)
         XCTAssertTrue(service is NetworkService)
     }
 
-    // MARK: - PUB-002: public-only import으로 deterministic request/decode 가능
+    // MARK: - Deterministic Request Path
 
-    func test_PUB_002_factoryBuiltServiceExecutesDeterministicRequest_withoutTestableImport() async throws {
-        // Given: stubbed URLSession via public configuration
+    func test_factoryBuiltServiceExecutesDeterministicRequestUsingOnlyPublicAPI() async throws {
         let expectedURL = URL(string: "https://api.example.com/books")!
         let expectedResponse = PublicFactoryResponse(id: 7, name: "Network")
         let responseData = try XCTUnwrap(
@@ -97,11 +93,9 @@ final class PublicFactoryTests: XCTestCase {
             path: "/books"
         )
 
-        // When: execute request via factory-built service
-        let result = try await service.request(target, as: PublicFactoryResponse.self)
+        let decodedResponse = try await service.request(target, as: PublicFactoryResponse.self)
 
-        // Then: decode succeeds and request path is deterministic
-        XCTAssertEqual(result, expectedResponse)
+        XCTAssertEqual(decodedResponse, expectedResponse)
         XCTAssertEqual(PublicFactoryURLProtocolStub.capturedRequest()?.url, expectedURL)
     }
 }
