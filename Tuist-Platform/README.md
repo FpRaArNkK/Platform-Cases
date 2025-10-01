@@ -1,6 +1,6 @@
 # Tuist-Platform
 
-Tuist `ProjectDescriptionHelpers` 래퍼 시스템.
+Tuist `ProjectDescriptionHelpers`를 팀 규칙에 맞게 감싼 helper 모음.
 
 ## 목적
 
@@ -45,9 +45,9 @@ mise exec -- tuist version
 ### 요구사항
 - iOS 16.0+
 
-## Remote Docs
+## Reference Docs
 
-원격 전달/리뷰 상황에서 필요한 최소 문서 세트입니다.
+빠르게 정책과 검증 흐름을 확인할 때 먼저 보는 문서들이다.
 
 - [POLICY](Docs/POLICY.md)
 - [VALIDATION](Docs/VALIDATION.md)
@@ -57,7 +57,7 @@ mise exec -- tuist version
 
 ---
 
-## M2: 사용 예시
+## 사용 예시
 
 ### Core 모듈 생성
 
@@ -91,25 +91,30 @@ import ProjectDescriptionHelpers
 
 let project = ModuleFactory.makeFeature(
     name: "MyFeature",
-    dependencies: [
-        .core("MyCoreModule")
-    ],
+    dependencies: Dependencies.myFeature,
     hasTests: true
 )
+```
+
+```swift
+extension Dependencies {
+    public static let myFeature: [FeatureDependency] = [
+        .core("MyCoreModule"),
+    ]
+}
 ```
 
 ### 빌드
 
 ```bash
-cd Modules/MyCoreModule
-tuist generate
+mise exec -- tuist generate --path Modules/MyCoreModule
 xcodebuild -scheme MyCoreModule build
 ```
 
-### 예시 모듈
+### Fixture 모듈
 
-- `Modules/CoreDomain/` - Core 모듈 예시
-- `Modules/FeatureHome/` - Feature 모듈 예시
+- `Modules/CoreDomain/` - Core fixture
+- `Modules/FeatureHome/` - Feature fixture
 
 ---
 
@@ -133,7 +138,7 @@ ModuleFactory.makeCore(
 )
 ```
 
-### Resources 정책 (M17)
+### Resources 정책
 
 리소스를 사용하는 모듈은 `resources`를 지정하고 `productType: .framework`를 명시해야 합니다.
 
@@ -176,7 +181,7 @@ ModuleFactory.makeCore(
 
 ### 의존성 설정
 
-### 의존성 단일 소스 정책 (M18A)
+### 의존성 단일 소스 정책
 
 Core/Feature 모듈은 `Project.swift`에서 inline dependencies를 직접 선언하지 않고, 반드시 `Dependencies.*`를 경유해야 합니다.
 
@@ -236,7 +241,7 @@ ModuleFactory.makeCore(
 )
 ```
 
-### Example 타겟 (M4)
+### Example 타겟
 
 모듈별 독립 실행 가능한 Example App을 생성할 수 있습니다.
 
@@ -273,8 +278,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
 **빌드**:
 ```bash
-cd Modules/MyModule
-tuist generate
+mise exec -- tuist generate --path Modules/MyModule
 xcodebuild -project MyModule.xcodeproj -target MyModuleExample \
   CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
   build
@@ -282,7 +286,7 @@ xcodebuild -project MyModule.xcodeproj -target MyModuleExample \
 
 **사용 예시**: [Modules/CoreDomain/](Modules/CoreDomain/)
 
-### Build Settings 오버라이드 (M6)
+### Build Settings 오버라이드
 
 팀 정책으로 허용된 Build Settings만 오버라이드할 수 있습니다.
 
@@ -321,21 +325,17 @@ ModuleFactory.makeFeature(
 
 **참조**: [Decision Record 005 - Build Settings 화이트리스트](../../Docs/Tuist/Decisions/005-build-settings-whitelist.md)
 
-### CoreTestSupport 공유 모듈 (M5)
+### CoreTestSupport
 
-테스트 코드에서 공통으로 사용하는 Mock 객체와 Helper 함수를 제공하는 공유 모듈입니다.
+테스트 타겟에서 공통으로 쓰는 가벼운 helper 모듈이다.
 
 **위치**: `Modules/CoreTestSupport`
 
-**제공 기능**:
-- `TestHelper`: 테스트용 유틸리티 함수
-  - `randomString(length:)`: 랜덤 문자열 생성
-  - `wait(seconds:)`: 비동기 테스트용 대기 함수
-- `MockCoreComponent`: 테스트용 Mock 객체 예시
+**포함 타입**:
+- `TestHelper`: 임의 문자열 생성과 짧은 비동기 대기
+- `MockCoreComponent`: 호출 횟수와 마지막 입력값을 기록하는 test double
 
-**사용 방법**:
-
-Tests 타겟에서 CoreTestSupport를 import하여 사용합니다.
+Tests 타겟에서 `CoreTestSupport`를 import해 사용한다.
 
 ```swift
 import XCTest
@@ -344,47 +344,31 @@ import CoreTestSupport
 
 final class CoreDomainTests: XCTestCase {
     func testWithMock() {
-        let mock = MockCoreComponent()
-        let result = mock.performAction(input: "test")
+        let coreDouble = MockCoreComponent()
+        let output = coreDouble.performAction(input: "test")
 
-        XCTAssertEqual(mock.callCount, 1)
-        XCTAssertEqual(result, "Mock: test")
+        XCTAssertEqual(coreDouble.callCount, 1)
+        XCTAssertEqual(output, "Mock: test")
     }
 
     func testRandomString() {
-        let str = TestHelper.randomString(length: 10)
-        XCTAssertEqual(str.count, 10)
+        let generated = TestHelper.randomString(length: 10)
+        XCTAssertEqual(generated.count, 10)
     }
 }
 ```
 
-**Project.swift 설정**:
-
-정책상 모듈은 `Project()`를 직접 생성하지 않고 `ModuleFactory`를 사용합니다.
-
-```swift
-import ProjectDescription
-import ProjectDescriptionHelpers
-
-let project = ModuleFactory.makeCore(
-    name: "CoreDomain",
-    dependencies: Dependencies.coreKit,
-    hasTests: true,
-    hasExample: true
-)
-```
-
-의존성도 `Project.swift` 인라인 배열이 아니라 `Dependencies.*`를 통해 선언합니다.
+`CoreTestSupport`는 tests target dependency로만 추가한다. production source에서는 import하지 않는다.
 
 **주의사항**:
-- CoreTestSupport는 **Tests 타겟에서만** 사용해야 합니다
-- Production 코드(`Sources`)에서는 절대 import하지 마세요
+- `CoreTestSupport`는 **Tests 타겟에서만** 사용한다
+- production 코드(`Sources`)에서는 import하지 않는다
 
-### 순환 의존성 검증 (M7)
+### 순환 의존성 검증
 
 모듈 간 순환 의존성(Cycle)을 자동으로 검출하는 스크립트가 포함되어 있습니다.
 
-**검증 스크립트 실행**:
+**검증 스크립트**:
 ```bash
 ./scripts/check_cycles.sh
 ```
@@ -394,7 +378,7 @@ let project = ModuleFactory.makeCore(
 ./scripts/validate_tuist_platform.sh
 ```
 
-**destination override (M18B)**:
+**destination override**:
 ```bash
 # 기본값 사용
 ./scripts/validate_tuist_platform.sh
@@ -529,7 +513,7 @@ ModuleFactory.makeFeature(
 **스킴 정리**:
 - 기존 스킴이 남아 보이면 `mise exec -- tuist clean` 후 재생성
 
-### CLI Scaffold (M10)
+### CLI Scaffold
 
 `tuist scaffold`로 Core/Feature 모듈을 빠르게 생성합니다.
 

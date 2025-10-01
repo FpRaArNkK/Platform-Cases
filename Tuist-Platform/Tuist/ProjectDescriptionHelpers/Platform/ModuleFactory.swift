@@ -1,21 +1,9 @@
 import ProjectDescription
 
 public enum ModuleFactory {
-    
-    /// Core 모듈 생성
-    /// - Parameters:
-    ///   - name: 모듈 이름 (예: "CoreKit")
-    ///   - dependencies: 의존성 목록 (CoreDependency만)
-    ///   - productType: 제품 타입 (기본값: .staticFramework)
-    ///   - deploymentTarget: 배포 타겟 (기본값: .iOS16)
-    ///   - hasTests: Tests 타겟 포함 여부 (기본값: false)
-    ///   - testDependencies: Tests 타겟 추가 의존성 (기본값: [])
-    ///   - hasExample: Example 타겟 포함 여부 (기본값: false)
-    ///   - exampleDependencies: Example 타겟 추가 의존성 (기본값: [])
-    ///   - overrides: 오버라이드할 Build Settings (화이트리스트만 허용)
-    ///   - infoPlist: 커스텀 Info.plist 설정 (baseInfoPlist와 병합됨)
-    ///   - resources: 리소스 파일 경로 (리소스 사용 시 productType은 .framework 필요)
-    /// - Returns: Project
+
+    /// Core 모듈의 기본 target과 scheme을 만든다.
+    /// `resources`를 쓰면 `productType: .framework`를 명시해야 한다.
     public static func makeCore(
         name: String,
         dependencies: [CoreDependency] = [],
@@ -35,31 +23,26 @@ public enum ModuleFactory {
             fatalError("[ModuleFactory] Resources require .framework. Set productType: .framework for module '\(name)'.")
         }
 
-        // Build Settings 적용
-        let settings = overrides.isEmpty ? nil : OverridableSettings.toTuistSettings(overrides)
+        let overrideSettings = overrides.isEmpty ? nil : OverridableSettings.toTuistSettings(overrides)
+        let resolvedInfoPlistValues = BaseSettings.baseInfoPlist.merging(infoPlist ?? [:]) { (_, new) in new }
+        let moduleInfoPlist: InfoPlist = .extendingDefault(with: resolvedInfoPlistValues)
 
-        // Info.plist 병합 (Base + Custom, Custom이 우선)
-        let mergedInfoPlist = BaseSettings.baseInfoPlist.merging(infoPlist ?? [:]) { (_, new) in new }
-        let finalInfoPlist: InfoPlist = .extendingDefault(with: mergedInfoPlist)
-
-        // 주 타겟
-        let mainTarget = Target.target(
+        let moduleTarget = Target.target(
             name: name,
             destinations: ProjectConfig.defaultDestinations,
             product: productType.toTuist,
             bundleId: "\(ProjectConfig.bundleIdPrefix).core.\(name.lowercased())",
             deploymentTargets: deploymentTarget.toTuist,
-            infoPlist: finalInfoPlist,
+            infoPlist: moduleInfoPlist,
             sources: ["\(ProjectConfig.sourcesDirectory)/**"],
             resources: resources,
             dependencies: dependencies.map { convertCoreDependency($0) },
-            settings: settings
+            settings: overrideSettings
         )
-        targets.append(mainTarget)
-        
-        // Tests 타겟
+        targets.append(moduleTarget)
+
         if hasTests {
-            let testsTarget = Target.target(
+            let unitTestTarget = Target.target(
                 name: "\(name)Tests",
                 destinations: ProjectConfig.defaultDestinations,
                 product: .unitTests,
@@ -69,18 +52,17 @@ public enum ModuleFactory {
                 sources: ["\(ProjectConfig.testsDirectory)/**"],
                 dependencies: [.target(name: name)] + testDependencies.map { convertCoreDependency($0) }
             )
-            targets.append(testsTarget)
+            targets.append(unitTestTarget)
         }
 
-        // Example 타겟
         if hasExample {
-            let exampleTarget = makeExampleTarget(
+            let exampleAppTarget = makeExampleAppTarget(
                 name: name,
                 bundleIdPrefix: "\(ProjectConfig.bundleIdPrefix).core",
                 deploymentTarget: deploymentTarget,
                 dependencies: exampleDependencies.map { convertCoreDependency($0) }
             )
-            targets.append(exampleTarget)
+            targets.append(exampleAppTarget)
         }
 
         return Project(
@@ -91,20 +73,8 @@ public enum ModuleFactory {
         )
     }
 
-    /// Feature 모듈 생성
-    /// - Parameters:
-    ///   - name: 모듈 이름 (예: "FeatureHome")
-    ///   - dependencies: 의존성 목록 (FeatureDependency만, Feature 금지)
-    ///   - productType: 제품 타입 (기본값: .staticFramework)
-    ///   - deploymentTarget: 배포 타겟 (기본값: .iOS16)
-    ///   - hasTests: Tests 타겟 포함 여부 (기본값: false)
-    ///   - testDependencies: Tests 타겟 추가 의존성 (기본값: [])
-    ///   - hasExample: Example 타겟 포함 여부 (기본값: false)
-    ///   - exampleDependencies: Example 타겟 추가 의존성 (기본값: [])
-    ///   - overrides: 오버라이드할 Build Settings (화이트리스트만 허용)
-    ///   - infoPlist: 커스텀 Info.plist 설정 (baseInfoPlist와 병합됨)
-    ///   - resources: 리소스 파일 경로 (리소스 사용 시 productType은 .framework 필요)
-    /// - Returns: Project
+    /// Feature 모듈의 기본 target과 scheme을 만든다.
+    /// Feature는 타입 수준에서 다른 Feature를 직접 참조하지 못한다.
     public static func makeFeature(
         name: String,
         dependencies: [FeatureDependency] = [],
@@ -124,29 +94,26 @@ public enum ModuleFactory {
             fatalError("[ModuleFactory] Resources require .framework. Set productType: .framework for module '\(name)'.")
         }
 
-        // Build Settings 적용
-        let settings = overrides.isEmpty ? nil : OverridableSettings.toTuistSettings(overrides)
+        let overrideSettings = overrides.isEmpty ? nil : OverridableSettings.toTuistSettings(overrides)
+        let resolvedInfoPlistValues = BaseSettings.baseInfoPlist.merging(infoPlist ?? [:]) { (_, new) in new }
+        let moduleInfoPlist: InfoPlist = .extendingDefault(with: resolvedInfoPlistValues)
 
-        // Info.plist 병합 (Base + Custom, Custom이 우선)
-        let mergedInfoPlist = BaseSettings.baseInfoPlist.merging(infoPlist ?? [:]) { (_, new) in new }
-        let finalInfoPlist: InfoPlist = .extendingDefault(with: mergedInfoPlist)
-
-        let mainTarget = Target.target(
+        let moduleTarget = Target.target(
             name: name,
             destinations: ProjectConfig.defaultDestinations,
             product: productType.toTuist,
             bundleId: "\(ProjectConfig.bundleIdPrefix).feature.\(name.lowercased())",
             deploymentTargets: deploymentTarget.toTuist,
-            infoPlist: finalInfoPlist,
+            infoPlist: moduleInfoPlist,
             sources: ["\(ProjectConfig.sourcesDirectory)/**"],
             resources: resources,
             dependencies: dependencies.map { convertFeatureDependency($0) },
-            settings: settings
+            settings: overrideSettings
         )
-        targets.append(mainTarget)
-        
+        targets.append(moduleTarget)
+
         if hasTests {
-            let testsTarget = Target.target(
+            let unitTestTarget = Target.target(
                 name: "\(name)Tests",
                 destinations: ProjectConfig.defaultDestinations,
                 product: .unitTests,
@@ -156,18 +123,17 @@ public enum ModuleFactory {
                 sources: ["\(ProjectConfig.testsDirectory)/**"],
                 dependencies: [.target(name: name)] + testDependencies.map { convertFeatureDependency($0) }
             )
-            targets.append(testsTarget)
+            targets.append(unitTestTarget)
         }
 
-        // Example 타겟
         if hasExample {
-            let exampleTarget = makeExampleTarget(
+            let exampleAppTarget = makeExampleAppTarget(
                 name: name,
                 bundleIdPrefix: "\(ProjectConfig.bundleIdPrefix).feature",
                 deploymentTarget: deploymentTarget,
                 dependencies: exampleDependencies.map { convertFeatureDependency($0) }
             )
-            targets.append(exampleTarget)
+            targets.append(exampleAppTarget)
         }
 
         return Project(
@@ -178,12 +144,7 @@ public enum ModuleFactory {
         )
     }
 
-    /// App 모듈 생성
-    /// - Parameters:
-    ///   - name: 모듈 이름 (예: "AppMain")
-    ///   - dependencies: 의존성 목록 (AppDependency만)
-    ///   - deploymentTarget: 배포 타겟 (기본값: .iOS16)
-    /// - Returns: Project
+    /// App 조립 모듈을 만들고, 필요하면 unit test target을 함께 붙인다.
     public static func makeApp(
         name: String,
         dependencies: [AppDependency] = [],
@@ -193,7 +154,7 @@ public enum ModuleFactory {
     ) -> Project {
         var targets: [Target] = []
 
-        let appTarget = Target.target(
+        let appModuleTarget = Target.target(
             name: name,
             destinations: ProjectConfig.defaultDestinations,
             product: .app,
@@ -203,10 +164,10 @@ public enum ModuleFactory {
             sources: ["\(ProjectConfig.sourcesDirectory)/**"],
             dependencies: dependencies.map { convertAppDependency($0) }
         )
-        targets.append(appTarget)
+        targets.append(appModuleTarget)
 
         if hasTests {
-            let testsTarget = Target.target(
+            let unitTestTarget = Target.target(
                 name: "\(name)Tests",
                 destinations: ProjectConfig.defaultDestinations,
                 product: .unitTests,
@@ -216,7 +177,7 @@ public enum ModuleFactory {
                 sources: ["\(ProjectConfig.testsDirectory)/**"],
                 dependencies: [.target(name: name)] + testDependencies.map { convertAppDependency($0) }
             )
-            targets.append(testsTarget)
+            targets.append(unitTestTarget)
         }
 
         return Project(
@@ -229,12 +190,7 @@ public enum ModuleFactory {
 
     // MARK: - Private Helpers
 
-    /// Scheme 생성 헬퍼
-    /// - Parameters:
-    ///   - name: 모듈 이름
-    ///   - hasTests: Tests 타겟 포함 여부
-    ///   - hasExample: Example 타겟 포함 여부
-    /// - Returns: Scheme
+    /// 모듈/테스트/Example 구성을 기준으로 기본 scheme을 만든다.
     private static func makeScheme(
         name: String,
         hasTests: Bool,
@@ -251,7 +207,7 @@ public enum ModuleFactory {
         )
     }
 
-    private static func makeExampleTarget(
+    private static func makeExampleAppTarget(
         name: String,
         bundleIdPrefix: String,
         deploymentTarget: ModuleDeploymentTarget,

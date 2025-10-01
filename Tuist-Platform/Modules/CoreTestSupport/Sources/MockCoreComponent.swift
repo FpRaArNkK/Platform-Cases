@@ -1,6 +1,6 @@
 import Foundation
 
-/// CoreKit 테스트용 Mock 컴포넌트
+/// 호출 횟수와 입력값을 기록하는 test double.
 public final class MockCoreComponent {
     public var callCount: Int = 0
     public var lastInput: String?

@@ -1,27 +1,26 @@
 import ProjectDescription
 
-/// 팀 커스터마이징 가능한 프로젝트 공통 설정.
-/// Platform 레이어는 하드코딩 대신 이 값을 참조한다.
+/// Platform helper가 참조하는 팀 공용 경로/식별자 설정.
 public enum ProjectConfig {
 
-    /// 번들 ID prefix (예: "com.company", "io.tuistplatform")
+    /// 모든 모듈 bundle ID의 공통 prefix.
     public static let bundleIdPrefix: String = "io.tuistplatform"
 
-    /// 기본 지원 디바이스
+    /// 기본 지원 디바이스.
     public static let defaultDestinations: Destinations = [.iPhone, .iPad]
 
-    /// 모듈 루트 경로 (예: "Modules")
+    /// 모듈 루트 디렉토리.
     public static let modulesRoot: String = "Modules"
 
-    /// 소스 디렉토리 이름
+    /// 기본 소스 디렉토리.
     public static let sourcesDirectory: String = "Sources"
 
-    /// 테스트 디렉토리 이름
+    /// 기본 테스트 디렉토리.
     public static let testsDirectory: String = "Tests"
 
-    /// Example 소스 디렉토리
+    /// Example 소스 디렉토리.
     public static let examplesSourcesDirectory: String = "Examples/Sources"
 
-    /// Example 리소스 디렉토리
+    /// Example 리소스 디렉토리.
     public static let examplesResourcesDirectory: String = "Examples/Resources"
 }
