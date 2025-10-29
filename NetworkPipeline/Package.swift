@@ -8,14 +8,18 @@ let package = Package(
     products: [
         .library(name: "NetworkPipeline", targets: ["Network"]),
     ],
+    dependencies: [
+        .package(path: "../../observability/ObservabilityKit"),
+    ],
     targets: [
         .target(
             name: "Network",
+            dependencies: ["ObservabilityKit"],
             path: "Sources/Network"
         ),
         .testTarget(
             name: "NetworkTests",
-            dependencies: ["Network"],
+            dependencies: ["Network", "ObservabilityKit"],
             path: "Tests/NetworkTests"
         ),
     ]

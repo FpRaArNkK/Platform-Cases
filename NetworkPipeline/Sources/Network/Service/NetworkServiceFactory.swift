@@ -1,4 +1,5 @@
 import Foundation
+import ObservabilityKit
 
 /// 외부 모듈에서 NetworkService를 생성하기 위한 Factory.
 ///
@@ -18,6 +19,7 @@ public struct NetworkServiceFactory: Sendable {
         return NetworkService(
             session: configuration.sessionProvider(),
             pipeline: pipeline,
+            observability: configuration.observability,
             decoderFactory: configuration.decoderFactory
         )
     }
@@ -33,6 +35,7 @@ public extension NetworkServiceFactory {
         public var caching: Caching
         public var retry: Retry
         public var responseValidation: ResponseValidation
+        public var observability: Observability?
         public var sessionProvider: @Sendable () -> URLSession
         public var decoderFactory: @Sendable () -> JSONDecoder
 
@@ -42,6 +45,7 @@ public extension NetworkServiceFactory {
             caching: Caching = .disabled,
             retry: Retry = .disabled,
             responseValidation: ResponseValidation = .enabled,
+            observability: Observability? = nil,
             sessionProvider: @escaping @Sendable () -> URLSession = { URLSession.shared },
             decoderFactory: @escaping @Sendable () -> JSONDecoder = {
                 let decoder = JSONDecoder()
@@ -55,6 +59,7 @@ public extension NetworkServiceFactory {
             self.caching = caching
             self.retry = retry
             self.responseValidation = responseValidation
+            self.observability = observability
             self.sessionProvider = sessionProvider
             self.decoderFactory = decoderFactory
         }
@@ -64,6 +69,7 @@ public extension NetworkServiceFactory {
             caching: Caching = .disabled,
             retry: Retry = .enabled(maxRetryCount: 3),
             responseValidation: ResponseValidation = .enabled,
+            observability: Observability? = nil,
             sessionProvider: @escaping @Sendable () -> URLSession = { URLSession.shared },
             decoderFactory: @escaping @Sendable () -> JSONDecoder = {
                 let decoder = JSONDecoder()
@@ -78,6 +84,7 @@ public extension NetworkServiceFactory {
                 caching: caching,
                 retry: retry,
                 responseValidation: responseValidation,
+                observability: observability,
                 sessionProvider: sessionProvider,
                 decoderFactory: decoderFactory
             )
@@ -88,6 +95,7 @@ public extension NetworkServiceFactory {
             caching: Caching = .disabled,
             retry: Retry = .enabled(maxRetryCount: 3),
             responseValidation: ResponseValidation = .enabled,
+            observability: Observability? = nil,
             sessionProvider: @escaping @Sendable () -> URLSession = { URLSession.shared },
             decoderFactory: @escaping @Sendable () -> JSONDecoder = {
                 let decoder = JSONDecoder()
@@ -102,6 +110,7 @@ public extension NetworkServiceFactory {
                 caching: caching,
                 retry: retry,
                 responseValidation: responseValidation,
+                observability: observability,
                 sessionProvider: sessionProvider,
                 decoderFactory: decoderFactory
             )
