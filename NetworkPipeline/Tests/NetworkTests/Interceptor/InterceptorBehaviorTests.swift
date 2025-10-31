@@ -93,6 +93,61 @@ final class InterceptorBehaviorTests: XCTestCase {
         }
     }
 
+    func test_responseValidatorFallsBackToNestedErrorDetail() async throws {
+        let interceptor = ResponseValidatorInterceptor()
+        let url = URL(string: "https://example.com")!
+        let response = HTTPURLResponse(url: url, statusCode: 403, httpVersion: nil, headerFields: nil)!
+        let body = Data(#"{"error":{"code":"FORBIDDEN","detail":"Access denied"}}"#.utf8)
+
+        do {
+            try await interceptor.validate(response: response, data: body)
+            XCTFail("403 응답은 forbidden 오류를 던져야 한다.")
+        } catch let error as NetworkError {
+            if case .forbidden(let message) = error {
+                XCTAssertEqual(message, "Access denied")
+            } else {
+                XCTFail("403 응답은 forbidden case로 매핑돼야 한다: \(error)")
+            }
+        }
+    }
+
+    func test_responseValidatorFallsBackToRawBodyForMalformedJSON() async throws {
+        let interceptor = ResponseValidatorInterceptor()
+        let url = URL(string: "https://example.com")!
+        let response = HTTPURLResponse(url: url, statusCode: 500, httpVersion: nil, headerFields: nil)!
+        let body = Data("temporary outage".utf8)
+
+        do {
+            try await interceptor.validate(response: response, data: body)
+            XCTFail("500 응답은 serverError를 던져야 한다.")
+        } catch let error as NetworkError {
+            if case .serverError(let statusCode, let message) = error {
+                XCTAssertEqual(statusCode, 500)
+                XCTAssertEqual(message, "temporary outage")
+            } else {
+                XCTFail("500 응답은 serverError case로 매핑돼야 한다: \(error)")
+            }
+        }
+    }
+
+    func test_responseValidatorUsesDeterministicFallbackWhenBodyIsEmpty() async throws {
+        let interceptor = ResponseValidatorInterceptor()
+        let url = URL(string: "https://example.com")!
+        let response = HTTPURLResponse(url: url, statusCode: 422, httpVersion: nil, headerFields: nil)!
+
+        do {
+            try await interceptor.validate(response: response, data: Data())
+            XCTFail("422 응답은 clientError를 던져야 한다.")
+        } catch let error as NetworkError {
+            if case .clientError(let statusCode, let message) = error {
+                XCTAssertEqual(statusCode, 422)
+                XCTAssertEqual(message, "HTTP 422 Error")
+            } else {
+                XCTFail("422 응답은 clientError case로 매핑돼야 한다: \(error)")
+            }
+        }
+    }
+
     // MARK: - Caching
 
     func test_cachingInterceptorOnlyChangesGetRequests() async throws {
