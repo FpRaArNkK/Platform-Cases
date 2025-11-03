@@ -65,4 +65,53 @@ final class NetworkErrorMappingTests: XCTestCase {
             XCTFail("분류 대상이 아닌 상태 코드는 .unknown이어야 한다.")
         }
     }
+
+    func test_metadataAccessorsExposeExpectedValuesForHTTPCases() {
+        let cases: [(NetworkError, String, Int?, String?)] = [
+            (.badRequest(message: "bad"), "bad_request", 400, "bad"),
+            (.unauthorized(message: "unauth"), "unauthorized", 401, "unauth"),
+            (.forbidden(message: "forbid"), "forbidden", 403, "forbid"),
+            (.notFound(message: "missing"), "not_found", 404, "missing"),
+            (.conflict(message: "conflict"), "conflict", 409, "conflict"),
+            (.clientError(statusCode: 422, message: "entity"), "client_error", 422, "entity"),
+            (.serverError(statusCode: 500, message: "server"), "server_error", 500, "server")
+        ]
+
+        for (error, expectedKind, expectedCode, expectedMessage) in cases {
+            XCTAssertEqual(error.kind, expectedKind)
+            XCTAssertEqual(error.statusCode, expectedCode)
+            XCTAssertEqual(error.message, expectedMessage)
+        }
+    }
+
+    func test_metadataAccessorsExposeExpectedValuesForNonHTTPCases() {
+        let encodingFailure = EncodingFailure(message: "encode failed")
+        let cases: [(NetworkError, String, Int?, String?)] = [
+            (.timeout, "timeout", nil, nil),
+            (.noInternet, "no_internet", nil, nil),
+            (.decodingError(message: "decode failed"), "decoding_error", nil, "decode failed"),
+            (.encodingFailed(encodingFailure), "encoding_failed", nil, "encode failed"),
+            (.unknown(statusCode: nil, message: "mystery"), "unknown", nil, "mystery"),
+            (.unknown(statusCode: 599, message: "edge"), "unknown", 599, "edge")
+        ]
+
+        for (error, expectedKind, expectedCode, expectedMessage) in cases {
+            XCTAssertEqual(error.kind, expectedKind)
+            XCTAssertEqual(error.statusCode, expectedCode)
+            XCTAssertEqual(error.message, expectedMessage)
+        }
+    }
+
+    func test_metadataAccessorsDoNotChangeLocalizedErrorDescriptions() {
+        let errors: [NetworkError] = [
+            .badRequest(message: nil),
+            .serverError(statusCode: 500, message: "server"),
+            .timeout,
+            .encodingFailed(EncodingFailure(message: "encode failed"))
+        ]
+
+        for error in errors {
+            XCTAssertNotNil(error.errorDescription)
+        }
+    }
 }
