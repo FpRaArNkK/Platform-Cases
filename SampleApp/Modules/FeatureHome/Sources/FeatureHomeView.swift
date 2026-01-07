@@ -11,12 +11,15 @@ import SwiftUI
 public struct FeatureHomeView: View {
     @StateObject private var viewModel: FeatureHomeViewModel
     private let title: String
+    private let bookDetailRepository: any BookDetailRepository
 
     public init(
         title: String = "Book Feed",
-        bookFeedRepository: any BookFeedRepository
+        bookFeedRepository: any BookFeedRepository,
+        bookDetailRepository: any BookDetailRepository
     ) {
         self.title = title
+        self.bookDetailRepository = bookDetailRepository
         _viewModel = StateObject(
             wrappedValue: FeatureHomeViewModel(bookFeedRepository: bookFeedRepository)
         )

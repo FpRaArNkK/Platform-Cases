@@ -13,10 +13,13 @@ import SwiftUI
 @main
 struct AppMainApp: App {
     private let bookFeedRepository: any BookFeedRepository
+    private let bookDetailRepository: any BookDetailRepository
 
     init() {
         let observability = Observability(configuration: .o1Baseline)
-        bookFeedRepository = NetworkBookFeedRepository.stubbed(observability: observability)
+        let bookRepository = NetworkBookFeedRepository.stubbed(observability: observability)
+        bookFeedRepository = bookRepository
+        bookDetailRepository = bookRepository
 
         Task {
             await SampleAppBootstrap.emit(using: observability)
@@ -25,7 +28,10 @@ struct AppMainApp: App {
 
     var body: some Scene {
         WindowGroup {
-            SampleAppRootView(bookFeedRepository: bookFeedRepository)
+            SampleAppRootView(
+                bookFeedRepository: bookFeedRepository,
+                bookDetailRepository: bookDetailRepository
+            )
         }
     }
 }
@@ -54,16 +60,22 @@ enum SampleAppBootstrap {
 
 private struct SampleAppRootView: View {
     private let bookFeedRepository: any BookFeedRepository
+    private let bookDetailRepository: any BookDetailRepository
 
-    init(bookFeedRepository: any BookFeedRepository) {
+    init(
+        bookFeedRepository: any BookFeedRepository,
+        bookDetailRepository: any BookDetailRepository
+    ) {
         self.bookFeedRepository = bookFeedRepository
+        self.bookDetailRepository = bookDetailRepository
     }
 
     var body: some View {
         NavigationStack {
             FeatureHomeView(
                 title: "Book Feed",
-                bookFeedRepository: bookFeedRepository
+                bookFeedRepository: bookFeedRepository,
+                bookDetailRepository: bookDetailRepository
             )
         }
     }

@@ -32,13 +32,16 @@ private struct AppMainProofRootView: View {
     }
 
     var body: some View {
+        let bookRepository = ProofBookRepository(
+            scenario: activeScenario,
+            fetchDelayNanoseconds: fetchDelayNanoseconds
+        )
+
         NavigationStack {
             FeatureHomeView(
                 title: "Book Feed",
-                bookFeedRepository: ProofBookFeedRepository(
-                    scenario: activeScenario,
-                    fetchDelayNanoseconds: fetchDelayNanoseconds
-                )
+                bookFeedRepository: bookRepository,
+                bookDetailRepository: bookRepository
             )
             .id(activeScenario)
             .toolbar {
@@ -87,7 +90,7 @@ private enum ProofScenario: String, CaseIterable, Identifiable {
     }
 }
 
-private actor ProofBookFeedRepository: BookFeedRepository {
+private actor ProofBookRepository: BookFeedRepository, BookDetailRepository {
     let scenario: ProofScenario
     let fetchDelayNanoseconds: UInt64
     private var fetchCount = 0
@@ -126,6 +129,28 @@ private actor ProofBookFeedRepository: BookFeedRepository {
             return ProofBooks.feed
         }
     }
+
+    func fetchBookDetail(id: String) async throws -> BookDetail {
+        switch scenario {
+        case .loadingProof:
+            try await Task.sleep(nanoseconds: 5_000_000_000)
+            return ProofBooks.detail(id: id)
+        case .success, .empty:
+            try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
+            return ProofBooks.detail(id: id)
+        case .error:
+            try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
+            throw ProofBookFeedError.unavailable
+        case .retry:
+            if fetchCount <= 1 {
+                try await Task.sleep(nanoseconds: 350_000_000)
+                throw ProofBookFeedError.unavailable
+            }
+
+            try await Task.sleep(nanoseconds: 350_000_000)
+            return ProofBooks.detail(id: id)
+        }
+    }
 }
 
 private enum ProofBooks {
@@ -149,6 +174,19 @@ private enum ProofBooks {
             priceText: "$17.50"
         )
     ]
+
+    static func detail(id: String) -> BookDetail {
+        BookDetail(
+            id: id,
+            title: "Pragmatic Product Shell",
+            subtitle: "Proof-first SampleApp starter",
+            authors: "Platform Cases Team",
+            publisher: "SampleApp Press",
+            publicationYear: "2026",
+            priceText: "$19.99",
+            descriptionText: "This detail proof keeps navigation, loading, and retry pressure in the app path."
+        )
+    }
 }
 
 private enum ProofBookFeedError: LocalizedError {

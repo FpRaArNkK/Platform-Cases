@@ -10,7 +10,7 @@ import Foundation
 import Network
 import ObservabilityKit
 
-struct NetworkBookFeedRepository: BookFeedRepository {
+struct NetworkBookFeedRepository: BookFeedRepository, BookDetailRepository {
     private let service: any NetworkServiceProtocol
     private let observability: Observability?
 
@@ -44,6 +44,11 @@ struct NetworkBookFeedRepository: BookFeedRepository {
                 throw error
             }
         }
+    }
+
+    func fetchBookDetail(id: String) async throws -> BookDetail {
+        let response = try await service.request(BookFeedTarget.detail(id: id), as: BookDetailResponse.self)
+        return response.bookDetail
     }
 
     private func performFetch() async throws -> [BookSummary] {
@@ -204,14 +209,46 @@ private extension Error {
     }
 }
 
-private struct BookFeedTarget: TargetType {
-    static let feed = BookFeedTarget()
+private enum BookFeedTarget: TargetType {
+    case feed
+    case detail(id: String)
 
     var baseURL: URL { URL(string: "https://sampleapp.platform-cases.dev")! }
-    var path: String { "/books/feed" }
+
+    var path: String {
+        switch self {
+        case .feed:
+            return "/books/feed"
+        case .detail(let id):
+            return "/books/\(id)"
+        }
+    }
+
     var method: HTTPMethod { .get }
     var task: RequestTask { .requestPlain }
     var headers: [String: String]? { nil }
+
+    static func target(for request: URLRequest) throws -> BookFeedTarget {
+        guard let url = request.url else {
+            throw StubRequestError.missingURL
+        }
+
+        if url.path == BookFeedTarget.feed.path {
+            return .feed
+        }
+
+        let prefix = "/books/"
+        if url.path.hasPrefix(prefix) {
+            return .detail(id: String(url.path.dropFirst(prefix.count)))
+        }
+
+        throw StubRequestError.unsupportedPath(url.path)
+    }
+
+    private enum StubRequestError: Error {
+        case missingURL
+        case unsupportedPath(String)
+    }
 }
 
 private struct BookFeedResponse: Decodable {
@@ -231,7 +268,16 @@ private struct BookFeedResponse: Decodable {
 }
 
 private enum BookFeedStubPayload {
-    static let successData = Data(
+    static func data(for target: BookFeedTarget) -> Data {
+        switch target {
+        case .feed:
+            return successData
+        case .detail(let id):
+            return detailData(for: id)
+        }
+    }
+
+    private static let successData = Data(
         """
         [
           {
@@ -255,6 +301,79 @@ private enum BookFeedStubPayload {
         ]
         """.utf8
     )
+
+    private static func detailData(for id: String) -> Data {
+        Data(
+            """
+            {
+              "id": "\(id)",
+              "title": "Pragmatic Product Shell",
+              "subtitle": "Proof-first SampleApp starter",
+              "authors": "Platform Cases Team",
+              "publisher": "SampleApp Press",
+              "publication_year": "2026",
+              "price_text": "$19.99",
+              "description_text": "This detail flow proves that Home and Detail can own separate loading and retry pressure without breaking consumer boundaries."
+            }
+            """.utf8
+        )
+    }
+}
+
+private struct BookDetailResponse: Decodable {
+    let id: String
+    let title: String
+    let subtitle: String
+    let authors: String
+    let publisher: String
+    let publicationYear: String
+    let priceText: String
+    let descriptionText: String
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case subtitle
+        case authors
+        case publisher
+        case publicationYear
+        case publicationYearSnake = "publication_year"
+        case priceText
+        case priceTextSnake = "price_text"
+        case descriptionText
+        case descriptionTextSnake = "description_text"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        subtitle = try container.decode(String.self, forKey: .subtitle)
+        authors = try container.decode(String.self, forKey: .authors)
+        publisher = try container.decode(String.self, forKey: .publisher)
+        publicationYear =
+            try container.decodeIfPresent(String.self, forKey: .publicationYear)
+            ?? container.decode(String.self, forKey: .publicationYearSnake)
+        priceText =
+            try container.decodeIfPresent(String.self, forKey: .priceText)
+            ?? container.decode(String.self, forKey: .priceTextSnake)
+        descriptionText =
+            try container.decodeIfPresent(String.self, forKey: .descriptionText)
+            ?? container.decode(String.self, forKey: .descriptionTextSnake)
+    }
+
+    var bookDetail: BookDetail {
+        BookDetail(
+            id: id,
+            title: title,
+            subtitle: subtitle,
+            authors: authors,
+            publisher: publisher,
+            publicationYear: publicationYear,
+            priceText: priceText,
+            descriptionText: descriptionText
+        )
+    }
 }
 
 private final class BookFeedURLProtocolStub: URLProtocol, @unchecked Sendable {
