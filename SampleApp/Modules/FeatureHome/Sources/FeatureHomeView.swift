@@ -44,9 +44,16 @@ public struct FeatureHomeView: View {
 
         case .success(let books):
             List(books) { book in
-                BookSummaryRow(book: book)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))
+                NavigationLink {
+                    BookDetailView(
+                        bookID: book.id,
+                        bookDetailRepository: bookDetailRepository
+                    )
+                } label: {
+                    BookSummaryRow(book: book)
+                }
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))
             }
             .listStyle(.plain)
 
