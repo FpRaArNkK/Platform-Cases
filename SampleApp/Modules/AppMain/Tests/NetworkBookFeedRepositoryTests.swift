@@ -69,6 +69,41 @@ final class NetworkBookFeedRepositoryTests: XCTestCase {
         )
     }
 
+    func testFetchBookDetailMapsBookDetailWhenNetworkServiceReturnsSuccessPayload() async throws {
+        BookFeedRepositoryURLProtocolStub.setRequestHandler { request in
+            XCTAssertEqual(request.httpMethod, "GET")
+            XCTAssertEqual(request.url?.host, "sampleapp.platform-cases.dev")
+            XCTAssertEqual(request.url?.path, "/books/book-1")
+
+            let response = HTTPURLResponse(
+                url: try XCTUnwrap(request.url),
+                statusCode: 200,
+                httpVersion: nil,
+                headerFields: ["Content-Type": "application/json"]
+            )!
+
+            return (response, StubBookFeedPayload.detail)
+        }
+
+        let repository = NetworkBookFeedRepository(service: makeService())
+
+        let detail = try await repository.fetchBookDetail(id: "book-1")
+
+        XCTAssertEqual(
+            detail,
+            BookDetail(
+                id: "book-1",
+                title: "Swift Testing for Product Apps",
+                subtitle: "Detail flow proof",
+                authors: "박민서",
+                publisher: "Platform Cases Press",
+                publicationYear: "2026",
+                priceText: "$21.00",
+                descriptionText: "Detail fetch should keep loading and retry scoped to the detail surface."
+            )
+        )
+    }
+
     func testFetchBookFeedThrowsNetworkErrorWhenResponseValidationFails() async {
         BookFeedRepositoryURLProtocolStub.setRequestHandler { request in
             let response = HTTPURLResponse(
@@ -232,6 +267,21 @@ private enum StubBookFeedPayload {
             "price_text": "$25.00"
           }
         ]
+        """.utf8
+    )
+
+    static let detail = Data(
+        """
+        {
+          "id": "book-1",
+          "title": "Swift Testing for Product Apps",
+          "subtitle": "Detail flow proof",
+          "authors": "박민서",
+          "publisher": "Platform Cases Press",
+          "publication_year": "2026",
+          "price_text": "$21.00",
+          "description_text": "Detail fetch should keep loading and retry scoped to the detail surface."
+        }
         """.utf8
     )
 
