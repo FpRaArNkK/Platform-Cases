@@ -43,6 +43,13 @@ public struct BookDetailView: View {
         case .success(let detail):
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    BookCoverImageView(
+                        url: detail.coverURL,
+                        width: 140,
+                        height: 196
+                    )
+                    .frame(maxWidth: .infinity)
+
                     VStack(alignment: .leading, spacing: 8) {
                         Text(detail.title)
                             .font(.title2.weight(.bold))

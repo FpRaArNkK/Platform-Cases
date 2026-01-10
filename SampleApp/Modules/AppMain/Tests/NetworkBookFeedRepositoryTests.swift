@@ -57,13 +57,15 @@ final class NetworkBookFeedRepositoryTests: XCTestCase {
                     id: "book-1",
                     title: "Swift Testing for Product Apps",
                     subtitle: "AppMain adapter proof",
-                    priceText: "$21.00"
+                    priceText: "$21.00",
+                    coverURL: URL(string: "https://example.com/book-1.png")
                 ),
                 BookSummary(
                     id: "book-2",
                     title: "Network Factory Seams",
                     subtitle: "Session provider driven verification",
-                    priceText: "$25.00"
+                    priceText: "$25.00",
+                    coverURL: URL(string: "https://example.com/book-2.png")
                 )
             ]
         )
@@ -99,7 +101,8 @@ final class NetworkBookFeedRepositoryTests: XCTestCase {
                 publisher: "Platform Cases Press",
                 publicationYear: "2026",
                 priceText: "$21.00",
-                descriptionText: "Detail fetch should keep loading and retry scoped to the detail surface."
+                descriptionText: "Detail fetch should keep loading and retry scoped to the detail surface.",
+                coverURL: URL(string: "https://example.com/book-1-detail.png")
             )
         )
     }
@@ -258,13 +261,15 @@ private enum StubBookFeedPayload {
             "id": "book-1",
             "title": "Swift Testing for Product Apps",
             "subtitle": "AppMain adapter proof",
-            "price_text": "$21.00"
+            "price_text": "$21.00",
+            "cover_url": "https://example.com/book-1.png"
           },
           {
             "id": "book-2",
             "title": "Network Factory Seams",
             "subtitle": "Session provider driven verification",
-            "price_text": "$25.00"
+            "price_text": "$25.00",
+            "cover_url": "https://example.com/book-2.png"
           }
         ]
         """.utf8
@@ -280,7 +285,8 @@ private enum StubBookFeedPayload {
           "publisher": "Platform Cases Press",
           "publication_year": "2026",
           "price_text": "$21.00",
-          "description_text": "Detail fetch should keep loading and retry scoped to the detail surface."
+          "description_text": "Detail fetch should keep loading and retry scoped to the detail surface.",
+          "cover_url": "https://example.com/book-1-detail.png"
         }
         """.utf8
     )

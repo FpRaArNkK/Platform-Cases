@@ -159,19 +159,22 @@ private enum ProofBooks {
             id: "book-1",
             title: "Pragmatic Product Shell",
             subtitle: "Proof-first SampleApp starter",
-            priceText: "$19.99"
+            priceText: "$19.99",
+            coverURL: URL(string: "https://picsum.photos/seed/sampleapp-proof-1/120/180")
         ),
         BookSummary(
             id: "book-2",
             title: "SwiftUI Boundaries",
             subtitle: "AppMain, FeatureHome, CoreDomain",
-            priceText: "$23.00"
+            priceText: "$23.00",
+            coverURL: URL(string: "https://picsum.photos/seed/sampleapp-proof-2/120/180")
         ),
         BookSummary(
             id: "book-3",
             title: "Retry Design",
             subtitle: "Loading and recovery flows",
-            priceText: "$17.50"
+            priceText: "$17.50",
+            coverURL: URL(string: "https://picsum.photos/seed/sampleapp-proof-3/120/180")
         )
     ]
 
@@ -184,7 +187,8 @@ private enum ProofBooks {
             publisher: "SampleApp Press",
             publicationYear: "2026",
             priceText: "$19.99",
-            descriptionText: "This detail proof keeps navigation, loading, and retry pressure in the app path."
+            descriptionText: "This detail proof keeps navigation, loading, retry, and cover image pressure in the app path.",
+            coverURL: URL(string: "https://picsum.photos/seed/\(id)/240/360")
         )
     }
 }

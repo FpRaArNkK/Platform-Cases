@@ -57,7 +57,7 @@ struct NetworkBookFeedRepository: BookFeedRepository, BookDetailRepository {
     }
 
     private func emitFetchStart(using observability: Observability) async {
-        try? await observability.emit(
+        _ = try? await observability.emit(
             ObservabilityEvent(
                 name: "book_feed.fetch.start",
                 subsystem: "com.platform.app",
@@ -74,7 +74,7 @@ struct NetworkBookFeedRepository: BookFeedRepository, BookDetailRepository {
         var attributes = requestAttributes
         attributes["result"] = .string(result)
 
-        try? await observability.emit(
+        _ = try? await observability.emit(
             ObservabilityEvent(
                 name: "book_feed.fetch.success",
                 subsystem: "com.platform.app",
@@ -94,7 +94,7 @@ struct NetworkBookFeedRepository: BookFeedRepository, BookDetailRepository {
             attributes["error.code"] = .number(code)
         }
 
-        try? await observability.emit(
+        _ = try? await observability.emit(
             ObservabilityEvent(
                 name: "book_feed.fetch.failure",
                 subsystem: "com.platform.app",
@@ -117,13 +117,14 @@ struct NetworkBookFeedRepository: BookFeedRepository, BookDetailRepository {
 extension NetworkBookFeedRepository {
     static func stubbed(observability: Observability? = nil) -> NetworkBookFeedRepository {
         BookFeedURLProtocolStub.setRequestHandler { request in
+            let target = try BookFeedTarget.target(for: request)
             let response = HTTPURLResponse(
-                url: request.url ?? BookFeedTarget.feed.baseURL,
+                url: request.url ?? target.baseURL,
                 statusCode: 200,
                 httpVersion: nil,
                 headerFields: ["Content-Type": "application/json"]
             )!
-            return (response, BookFeedStubPayload.successData)
+            return (response, BookFeedStubPayload.data(for: target))
         }
 
         let service = NetworkServiceFactory().make(
@@ -256,13 +257,40 @@ private struct BookFeedResponse: Decodable {
     let title: String
     let subtitle: String
     let priceText: String
+    let coverUrl: URL?
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case subtitle
+        case priceText
+        case priceTextSnake = "price_text"
+        case coverUrl
+        case coverURL
+        case coverURLSnake = "cover_url"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        subtitle = try container.decode(String.self, forKey: .subtitle)
+        priceText =
+            try container.decodeIfPresent(String.self, forKey: .priceText)
+            ?? container.decode(String.self, forKey: .priceTextSnake)
+        coverUrl = container.decodeURLIfPresent(
+            primaryKey: .coverUrl,
+            fallbackKey: .coverURLSnake
+        )
+    }
 
     var bookSummary: BookSummary {
         BookSummary(
             id: id,
             title: title,
             subtitle: subtitle,
-            priceText: priceText
+            priceText: priceText,
+            coverURL: coverUrl
         )
     }
 }
@@ -284,19 +312,22 @@ private enum BookFeedStubPayload {
             "id": "book-1",
             "title": "Pragmatic Product Shell",
             "subtitle": "Proof-first SampleApp starter",
-            "price_text": "$19.99"
+            "price_text": "$19.99",
+            "cover_url": "https://picsum.photos/seed/sampleapp-book-1/120/180"
           },
           {
             "id": "book-2",
             "title": "SwiftUI Boundaries",
             "subtitle": "AppMain, FeatureHome, CoreDomain",
-            "price_text": "$23.00"
+            "price_text": "$23.00",
+            "cover_url": "https://picsum.photos/seed/sampleapp-book-2/120/180"
           },
           {
             "id": "book-3",
             "title": "Retry Design",
             "subtitle": "Loading and recovery flows",
-            "price_text": "$17.50"
+            "price_text": "$17.50",
+            "cover_url": "https://picsum.photos/seed/sampleapp-book-3/120/180"
           }
         ]
         """.utf8
@@ -313,7 +344,8 @@ private enum BookFeedStubPayload {
               "publisher": "SampleApp Press",
               "publication_year": "2026",
               "price_text": "$19.99",
-              "description_text": "This detail flow proves that Home and Detail can own separate loading and retry pressure without breaking consumer boundaries."
+              "description_text": "This detail flow proves that Home and Detail can own separate loading, retry, and cover-image pressure without breaking consumer boundaries.",
+              "cover_url": "https://picsum.photos/seed/\(id)-detail/240/360"
             }
             """.utf8
         )
@@ -329,6 +361,7 @@ private struct BookDetailResponse: Decodable {
     let publicationYear: String
     let priceText: String
     let descriptionText: String
+    let coverUrl: URL?
 
     private enum CodingKeys: String, CodingKey {
         case id
@@ -342,6 +375,9 @@ private struct BookDetailResponse: Decodable {
         case priceTextSnake = "price_text"
         case descriptionText
         case descriptionTextSnake = "description_text"
+        case coverUrl
+        case coverURL
+        case coverURLSnake = "cover_url"
     }
 
     init(from decoder: Decoder) throws {
@@ -360,6 +396,10 @@ private struct BookDetailResponse: Decodable {
         descriptionText =
             try container.decodeIfPresent(String.self, forKey: .descriptionText)
             ?? container.decode(String.self, forKey: .descriptionTextSnake)
+        coverUrl = container.decodeURLIfPresent(
+            primaryKey: .coverUrl,
+            fallbackKey: .coverURLSnake
+        )
     }
 
     var bookDetail: BookDetail {
@@ -371,8 +411,34 @@ private struct BookDetailResponse: Decodable {
             publisher: publisher,
             publicationYear: publicationYear,
             priceText: priceText,
-            descriptionText: descriptionText
+            descriptionText: descriptionText,
+            coverURL: coverUrl
         )
+    }
+}
+
+private extension KeyedDecodingContainer {
+    func decodeURLIfPresent(
+        primaryKey: Key,
+        fallbackKey: Key
+    ) -> URL? {
+        if let decodedURL = try? decodeIfPresent(URL.self, forKey: primaryKey) {
+            return decodedURL
+        }
+
+        if let decodedURL = try? decodeIfPresent(URL.self, forKey: fallbackKey) {
+            return decodedURL
+        }
+
+        if let rawValue = try? decodeIfPresent(String.self, forKey: primaryKey) {
+            return URL(string: rawValue)
+        }
+
+        if let rawValue = try? decodeIfPresent(String.self, forKey: fallbackKey) {
+            return URL(string: rawValue)
+        }
+
+        return nil
     }
 }
 

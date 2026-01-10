@@ -20,7 +20,8 @@ final class BookDetailViewModelTests: XCTestCase {
             publisher: "SampleApp Press",
             publicationYear: "2026",
             priceText: "$19.99",
-            descriptionText: "This detail path proves a separate loading surface."
+            descriptionText: "This detail path proves a separate loading surface.",
+            coverURL: URL(string: "https://example.com/book-1.png")
         )
         let repository = ImmediateBookDetailRepository(result: .success(detail))
         let viewModel = BookDetailViewModel(
@@ -64,7 +65,8 @@ final class BookDetailViewModelTests: XCTestCase {
             publisher: "SampleApp Press",
             publicationYear: "2026",
             priceText: "$23.00",
-            descriptionText: "Retry should stay scoped to the detail view model."
+            descriptionText: "Retry should stay scoped to the detail view model.",
+            coverURL: URL(string: "https://example.com/book-2.png")
         )
         await repository.complete(with: .success(detail))
         await retry.value

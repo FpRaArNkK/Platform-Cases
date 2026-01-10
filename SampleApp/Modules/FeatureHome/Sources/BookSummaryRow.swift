@@ -13,14 +13,7 @@ struct BookSummaryRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(.secondarySystemFill))
-                .frame(width: 52, height: 72)
-                .overlay {
-                    Image(systemName: "book.closed")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                }
+            BookCoverImageView(url: book.coverURL)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(book.title)
