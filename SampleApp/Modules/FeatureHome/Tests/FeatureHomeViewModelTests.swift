@@ -20,25 +20,32 @@ final class FeatureHomeViewModelTests: XCTestCase {
                 priceText: "$24.99"
             )
         ]
-        let repository = ImmediateBookFeedRepository(result: .success(books))
+        let repository = ImmediateBookFeedReadRepository(
+            result: .success(BookFeed(books: books, source: .live))
+        )
         let viewModel = FeatureHomeViewModel(bookFeedRepository: repository)
 
         await viewModel.load()
 
-        XCTAssertEqual(viewModel.state, .success(books))
+        XCTAssertEqual(
+            viewModel.state,
+            .success(BookFeed(books: books, source: .live))
+        )
     }
 
     func testLoadShowsEmptyWhenFeedIsEmpty() async {
-        let repository = ImmediateBookFeedRepository(result: .success([]))
+        let repository = ImmediateBookFeedReadRepository(
+            result: .success(BookFeed(books: [], source: .live))
+        )
         let viewModel = FeatureHomeViewModel(bookFeedRepository: repository)
 
         await viewModel.load()
 
-        XCTAssertEqual(viewModel.state, .empty)
+        XCTAssertEqual(viewModel.state, .empty(source: .live))
     }
 
     func testRetryPassesThroughLoadingBeforeSuccess() async {
-        let repository = BlockingBookFeedRepository()
+        let repository = BlockingBookFeedReadRepository()
         let viewModel = FeatureHomeViewModel(bookFeedRepository: repository)
 
         let initialLoad = Task {
@@ -65,26 +72,69 @@ final class FeatureHomeViewModelTests: XCTestCase {
                 priceText: "$18.00"
             )
         ]
-        await repository.complete(with: .success(books))
+        await repository.complete(
+            with: .success(BookFeed(books: books, source: .live))
+        )
         await retry.value
 
-        XCTAssertEqual(viewModel.state, .success(books))
+        XCTAssertEqual(
+            viewModel.state,
+            .success(BookFeed(books: books, source: .live))
+        )
+    }
+
+    func testRefreshShowsLiveSourceWhenFallbackSourceRecovers() async {
+        let snapshotBooks = [
+            BookSummary(
+                id: "snapshot-book-1",
+                title: "Snapshot",
+                subtitle: "Fallback source",
+                priceText: "$12.00"
+            )
+        ]
+        let liveBooks = [
+            BookSummary(
+                id: "live-book-1",
+                title: "Live",
+                subtitle: "Recovered source",
+                priceText: "$24.00"
+            )
+        ]
+        let repository = SequencedBookFeedReadRepository(
+            results: [
+                .success(BookFeed(books: snapshotBooks, source: .snapshot)),
+                .success(BookFeed(books: liveBooks, source: .live))
+            ]
+        )
+        let viewModel = FeatureHomeViewModel(bookFeedRepository: repository)
+
+        await viewModel.load()
+        XCTAssertEqual(
+            viewModel.state,
+            .success(BookFeed(books: snapshotBooks, source: .snapshot))
+        )
+
+        await viewModel.refresh()
+        XCTAssertEqual(
+            viewModel.state,
+            .success(BookFeed(books: liveBooks, source: .live))
+        )
     }
 }
 
-private struct ImmediateBookFeedRepository: BookFeedRepository {
-    let result: Result<[BookSummary], Error>
+private struct ImmediateBookFeedReadRepository: BookFeedReadRepository {
+    let result: Result<BookFeed, Error>
 
-    func fetchBookFeed() async throws -> [BookSummary] {
+    func fetchBookFeedRead() async throws -> BookFeed {
         try result.get()
     }
 }
 
-private actor BlockingBookFeedRepository: BookFeedRepository {
-    private var continuation: CheckedContinuation<[BookSummary], Error>?
-    private var pendingResult: Result<[BookSummary], Error>?
+private actor BlockingBookFeedReadRepository: BookFeedReadRepository {
+    private var continuation: CheckedContinuation<BookFeed, Error>?
+    private var pendingResult: Result<BookFeed, Error>?
 
-    func fetchBookFeed() async throws -> [BookSummary] {
+    func fetchBookFeedRead() async throws -> BookFeed {
         try await withCheckedThrowingContinuation { continuation in
             if let pendingResult {
                 self.pendingResult = nil
@@ -96,7 +146,7 @@ private actor BlockingBookFeedRepository: BookFeedRepository {
         }
     }
 
-    func complete(with result: Result<[BookSummary], Error>) {
+    func complete(with result: Result<BookFeed, Error>) {
         if let continuation {
             self.continuation = nil
             continuation.resume(with: result)
@@ -104,6 +154,19 @@ private actor BlockingBookFeedRepository: BookFeedRepository {
         }
 
         pendingResult = result
+    }
+}
+
+private actor SequencedBookFeedReadRepository: BookFeedReadRepository {
+    private var results: [Result<BookFeed, Error>]
+
+    init(results: [Result<BookFeed, Error>]) {
+        self.results = results
+    }
+
+    func fetchBookFeedRead() async throws -> BookFeed {
+        let nextResult = results.removeFirst()
+        return try nextResult.get()
     }
 }
 

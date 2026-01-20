@@ -10,8 +10,8 @@ import Foundation
 
 public enum FeatureHomeState: Equatable {
     case loading
-    case success([BookSummary])
-    case empty
+    case success(BookFeed)
+    case empty(source: BookFeedSource)
     case error(message: String)
 }
 
@@ -19,10 +19,10 @@ public enum FeatureHomeState: Equatable {
 public final class FeatureHomeViewModel: ObservableObject {
     @Published public private(set) var state: FeatureHomeState = .loading
 
-    private let bookFeedRepository: any BookFeedRepository
+    private let bookFeedRepository: any BookFeedReadRepository
     private var didLoad = false
 
-    public init(bookFeedRepository: any BookFeedRepository) {
+    public init(bookFeedRepository: any BookFeedReadRepository) {
         self.bookFeedRepository = bookFeedRepository
     }
 
@@ -36,12 +36,16 @@ public final class FeatureHomeViewModel: ObservableObject {
         await reload()
     }
 
+    public func refresh() async {
+        await reload()
+    }
+
     private func reload() async {
         state = .loading
 
         do {
-            let books = try await bookFeedRepository.fetchBookFeed()
-            state = books.isEmpty ? .empty : .success(books)
+            let feed = try await bookFeedRepository.fetchBookFeedRead()
+            state = feed.isEmpty ? .empty(source: feed.source) : .success(feed)
         } catch {
             state = .error(message: error.userFacingMessage)
         }
