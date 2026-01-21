@@ -12,14 +12,17 @@ import SwiftUI
 
 @main
 struct AppMainApp: App {
-    private let bookFeedRepository: any BookFeedRepository
+    private let bookFeedRepository: any BookFeedReadRepository
     private let bookDetailRepository: any BookDetailRepository
 
     init() {
         let observability = Observability(configuration: .o1Baseline)
-        let bookRepository = NetworkBookFeedRepository.stubbed(observability: observability)
-        bookFeedRepository = bookRepository
-        bookDetailRepository = bookRepository
+        let liveRepository = NetworkBookFeedRepository.stubbed(observability: observability)
+        bookFeedRepository = OfflineBookFeedRepository(
+            liveRepository: liveRepository,
+            snapshotBooks: SampleAppBookFeedSnapshot.books
+        )
+        bookDetailRepository = liveRepository
 
         Task {
             await SampleAppBootstrap.emit(using: observability)
@@ -59,11 +62,11 @@ enum SampleAppBootstrap {
 }
 
 private struct SampleAppRootView: View {
-    private let bookFeedRepository: any BookFeedRepository
+    private let bookFeedRepository: any BookFeedReadRepository
     private let bookDetailRepository: any BookDetailRepository
 
     init(
-        bookFeedRepository: any BookFeedRepository,
+        bookFeedRepository: any BookFeedReadRepository,
         bookDetailRepository: any BookDetailRepository
     ) {
         self.bookFeedRepository = bookFeedRepository
