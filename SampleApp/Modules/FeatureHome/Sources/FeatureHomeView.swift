@@ -75,7 +75,7 @@ public struct FeatureHomeView: View {
                 Text("No Books Yet")
                     .font(.title3.weight(.semibold))
 
-                Text("Change proof scenario or retry after refreshing the feed.")
+                Text(source.emptyDescription)
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -111,14 +111,19 @@ public struct FeatureHomeView: View {
 
     @ViewBuilder
     private func sourceBanner(for source: BookFeedSource) -> some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .center, spacing: 12) {
             Image(systemName: source.iconName)
                 .font(.footnote.weight(.semibold))
 
-            Text(source.title)
-                .font(.footnote.weight(.semibold))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(source.title)
+                    .font(.footnote.weight(.semibold))
 
-            Spacer()
+                Text(source.subtitle)
+                    .font(.caption)
+            }
+
+            Spacer(minLength: 12)
 
             if source != .live {
                 Button("Retry Live") {
@@ -143,9 +148,20 @@ private extension BookFeedSource {
         case .live:
             return "Live source"
         case .history:
-            return "Showing saved books"
+            return "Saved history"
         case .snapshot:
-            return "Showing starter snapshot"
+            return "Starter snapshot"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .live:
+            return "You're reading the latest network result."
+        case .history:
+            return "The app kept the last successful feed while live data is unavailable."
+        case .snapshot:
+            return "The app is showing bundled starter data until live data comes back."
         }
     }
 
@@ -179,6 +195,17 @@ private extension BookFeedSource {
             return Color.orange.opacity(0.12)
         case .snapshot:
             return Color.secondary.opacity(0.12)
+        }
+    }
+
+    var emptyDescription: String {
+        switch self {
+        case .live:
+            return "Change proof scenario or retry after refreshing the feed."
+        case .history:
+            return "The saved feed is empty. Retry when live data is available again."
+        case .snapshot:
+            return "The starter snapshot is empty. Retry when live data is available."
         }
     }
 }

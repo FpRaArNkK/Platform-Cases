@@ -37,6 +37,7 @@ private struct AppMainProofRootView: View {
             fetchDelayNanoseconds: fetchDelayNanoseconds
         )
         let bookFeedRepository = ProofBookFeedReadRepository(
+            scenario: activeScenario,
             liveRepository: liveRepository,
             snapshotBooks: ProofBooks.snapshot
         )
@@ -72,6 +73,7 @@ private struct AppMainProofRootView: View {
 private enum ProofScenario: String, CaseIterable, Identifiable {
     case loadingProof = "loading-proof"
     case success
+    case snapshot
     case history
     case empty
     case error
@@ -85,6 +87,8 @@ private enum ProofScenario: String, CaseIterable, Identifiable {
             return "Loading"
         case .success:
             return "Success"
+        case .snapshot:
+            return "Snapshot"
         case .history:
             return "History"
         case .empty:
@@ -120,6 +124,9 @@ private actor ProofBookRepository: BookFeedRepository, BookDetailRepository {
         case .success:
             try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
             return ProofBooks.feed
+        case .snapshot:
+            try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
+            throw ProofBookFeedError.unavailable
         case .history:
             if fetchCount == 1 {
                 try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
@@ -150,7 +157,7 @@ private actor ProofBookRepository: BookFeedRepository, BookDetailRepository {
         case .loadingProof:
             try await Task.sleep(nanoseconds: 5_000_000_000)
             return ProofBooks.detail(id: id)
-        case .success, .history, .empty:
+        case .success, .snapshot, .history, .empty:
             try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
             return ProofBooks.detail(id: id)
         case .error:
@@ -219,14 +226,17 @@ private enum ProofBooks {
 }
 
 private actor ProofBookFeedReadRepository: BookFeedReadRepository {
+    private let scenario: ProofScenario
     private let liveRepository: any BookFeedRepository
     private let snapshotBooks: [BookSummary]
     private var lastSuccessfulBooks: [BookSummary]?
 
     init(
+        scenario: ProofScenario,
         liveRepository: any BookFeedRepository,
         snapshotBooks: [BookSummary]
     ) {
+        self.scenario = scenario
         self.liveRepository = liveRepository
         self.snapshotBooks = snapshotBooks
     }
@@ -240,6 +250,10 @@ private actor ProofBookFeedReadRepository: BookFeedReadRepository {
                 source: .live
             )
         } catch {
+            if scenario == .error {
+                throw error
+            }
+
             if let lastSuccessfulBooks {
                 return BookFeed(
                     books: lastSuccessfulBooks,
