@@ -15,7 +15,7 @@ public struct FeatureHomeView: View {
 
     public init(
         title: String = "Book Feed",
-        bookFeedRepository: any BookFeedRepository,
+        bookFeedRepository: any BookFeedReadRepository,
         bookDetailRepository: any BookDetailRepository
     ) {
         self.title = title
@@ -32,6 +32,9 @@ public struct FeatureHomeView: View {
             .task {
                 await viewModel.load()
             }
+            .refreshable {
+                await viewModel.refresh()
+            }
     }
 
     @ViewBuilder
@@ -42,23 +45,29 @@ public struct FeatureHomeView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding()
 
-        case .success(let books):
-            List(books) { book in
-                NavigationLink {
-                    BookDetailView(
-                        bookID: book.id,
-                        bookDetailRepository: bookDetailRepository
-                    )
-                } label: {
-                    BookSummaryRow(book: book)
-                }
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))
-            }
-            .listStyle(.plain)
+        case .success(let feed):
+            VStack(spacing: 0) {
+                sourceBanner(for: feed.source)
 
-        case .empty:
+                List(feed.books) { book in
+                    NavigationLink {
+                        BookDetailView(
+                            bookID: book.id,
+                            bookDetailRepository: bookDetailRepository
+                        )
+                    } label: {
+                        BookSummaryRow(book: book)
+                    }
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))
+                }
+                .listStyle(.plain)
+            }
+
+        case .empty(let source):
             VStack(spacing: 16) {
+                sourceBanner(for: source)
+
                 Image(systemName: "books.vertical")
                     .font(.system(size: 32))
                     .foregroundStyle(.secondary)
@@ -97,6 +106,79 @@ public struct FeatureHomeView: View {
             }
             .padding(24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    @ViewBuilder
+    private func sourceBanner(for source: BookFeedSource) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: source.iconName)
+                .font(.footnote.weight(.semibold))
+
+            Text(source.title)
+                .font(.footnote.weight(.semibold))
+
+            Spacer()
+
+            if source != .live {
+                Button("Retry Live") {
+                    Task {
+                        await viewModel.refresh()
+                    }
+                }
+                .font(.footnote.weight(.semibold))
+                .buttonStyle(.borderless)
+            }
+        }
+        .foregroundStyle(source.tint)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .background(source.backgroundTint)
+    }
+}
+
+private extension BookFeedSource {
+    var title: String {
+        switch self {
+        case .live:
+            return "Live source"
+        case .history:
+            return "Showing saved books"
+        case .snapshot:
+            return "Showing starter snapshot"
+        }
+    }
+
+    var iconName: String {
+        switch self {
+        case .live:
+            return "dot.radiowaves.left.and.right"
+        case .history:
+            return "clock.arrow.circlepath"
+        case .snapshot:
+            return "shippingbox"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .live:
+            return .blue
+        case .history:
+            return .orange
+        case .snapshot:
+            return .secondary
+        }
+    }
+
+    var backgroundTint: Color {
+        switch self {
+        case .live:
+            return Color.blue.opacity(0.08)
+        case .history:
+            return Color.orange.opacity(0.12)
+        case .snapshot:
+            return Color.secondary.opacity(0.12)
         }
     }
 }

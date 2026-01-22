@@ -32,16 +32,20 @@ private struct AppMainProofRootView: View {
     }
 
     var body: some View {
-        let bookRepository = ProofBookRepository(
+        let liveRepository = ProofBookRepository(
             scenario: activeScenario,
             fetchDelayNanoseconds: fetchDelayNanoseconds
+        )
+        let bookFeedRepository = ProofBookFeedReadRepository(
+            liveRepository: liveRepository,
+            snapshotBooks: ProofBooks.snapshot
         )
 
         NavigationStack {
             FeatureHomeView(
                 title: "Book Feed",
-                bookFeedRepository: bookRepository,
-                bookDetailRepository: bookRepository
+                bookFeedRepository: bookFeedRepository,
+                bookDetailRepository: liveRepository
             )
             .id(activeScenario)
             .toolbar {
@@ -68,6 +72,7 @@ private struct AppMainProofRootView: View {
 private enum ProofScenario: String, CaseIterable, Identifiable {
     case loadingProof = "loading-proof"
     case success
+    case history
     case empty
     case error
     case retry
@@ -80,6 +85,8 @@ private enum ProofScenario: String, CaseIterable, Identifiable {
             return "Loading"
         case .success:
             return "Success"
+        case .history:
+            return "History"
         case .empty:
             return "Empty"
         case .error:
@@ -113,6 +120,14 @@ private actor ProofBookRepository: BookFeedRepository, BookDetailRepository {
         case .success:
             try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
             return ProofBooks.feed
+        case .history:
+            if fetchCount == 1 {
+                try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
+                return ProofBooks.feed
+            }
+
+            try await Task.sleep(nanoseconds: 350_000_000)
+            throw ProofBookFeedError.unavailable
         case .empty:
             try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
             return []
@@ -135,7 +150,7 @@ private actor ProofBookRepository: BookFeedRepository, BookDetailRepository {
         case .loadingProof:
             try await Task.sleep(nanoseconds: 5_000_000_000)
             return ProofBooks.detail(id: id)
-        case .success, .empty:
+        case .success, .history, .empty:
             try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
             return ProofBooks.detail(id: id)
         case .error:
@@ -178,6 +193,16 @@ private enum ProofBooks {
         )
     ]
 
+    static let snapshot: [BookSummary] = [
+        BookSummary(
+            id: "snapshot-book-1",
+            title: "Saved Snapshot",
+            subtitle: "Offline starter data",
+            priceText: "$14.00",
+            coverURL: URL(string: "https://picsum.photos/seed/sampleapp-proof-snapshot-1/120/180")
+        )
+    ]
+
     static func detail(id: String) -> BookDetail {
         BookDetail(
             id: id,
@@ -190,6 +215,43 @@ private enum ProofBooks {
             descriptionText: "This detail proof keeps navigation, loading, retry, and cover image pressure in the app path.",
             coverURL: URL(string: "https://picsum.photos/seed/\(id)/240/360")
         )
+    }
+}
+
+private actor ProofBookFeedReadRepository: BookFeedReadRepository {
+    private let liveRepository: any BookFeedRepository
+    private let snapshotBooks: [BookSummary]
+    private var lastSuccessfulBooks: [BookSummary]?
+
+    init(
+        liveRepository: any BookFeedRepository,
+        snapshotBooks: [BookSummary]
+    ) {
+        self.liveRepository = liveRepository
+        self.snapshotBooks = snapshotBooks
+    }
+
+    func fetchBookFeedRead() async throws -> BookFeed {
+        do {
+            let books = try await liveRepository.fetchBookFeed()
+            lastSuccessfulBooks = books
+            return BookFeed(
+                books: books,
+                source: .live
+            )
+        } catch {
+            if let lastSuccessfulBooks {
+                return BookFeed(
+                    books: lastSuccessfulBooks,
+                    source: .history
+                )
+            }
+
+            return BookFeed(
+                books: snapshotBooks,
+                source: .snapshot
+            )
+        }
     }
 }
 
