@@ -20,7 +20,7 @@ struct AppMainApp: App {
         let liveRepository = NetworkBookFeedRepository.stubbed(observability: observability)
         bookFeedRepository = OfflineBookFeedRepository(
             liveRepository: liveRepository,
-            snapshotBooks: SampleAppBookFeedSnapshot.books
+            historyStore: UserDefaultsBookFeedHistoryStore()
         )
         bookDetailRepository = liveRepository
 

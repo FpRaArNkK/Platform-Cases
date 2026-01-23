@@ -10,37 +10,29 @@ import Foundation
 
 actor OfflineBookFeedRepository: BookFeedReadRepository {
     private let liveRepository: any BookFeedRepository
-    private let snapshotBooks: [BookSummary]
-    private var lastSuccessfulBooks: [BookSummary]?
+    private let historyStore: any BookFeedHistoryStore
 
     init(
         liveRepository: any BookFeedRepository,
-        snapshotBooks: [BookSummary] = []
+        historyStore: any BookFeedHistoryStore
     ) {
         self.liveRepository = liveRepository
-        self.snapshotBooks = snapshotBooks
+        self.historyStore = historyStore
     }
 
     func fetchBookFeedRead() async throws -> BookFeed {
         do {
             let books = try await liveRepository.fetchBookFeed()
-            lastSuccessfulBooks = books
+            await historyStore.saveBookFeedHistory(books)
             return BookFeed(
                 books: books,
                 source: .live
             )
         } catch {
-            if let lastSuccessfulBooks {
+            if let lastSuccessfulBooks = await historyStore.loadBookFeedHistory() {
                 return BookFeed(
                     books: lastSuccessfulBooks,
                     source: .history
-                )
-            }
-
-            if !snapshotBooks.isEmpty {
-                return BookFeed(
-                    books: snapshotBooks,
-                    source: .snapshot
                 )
             }
 

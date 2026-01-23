@@ -83,11 +83,11 @@ final class FeatureHomeViewModelTests: XCTestCase {
         )
     }
 
-    func testRefreshShowsLiveSourceWhenFallbackSourceRecovers() async {
-        let snapshotBooks = [
+    func testRefreshShowsLiveSourceWhenHistorySourceRecovers() async {
+        let historyBooks = [
             BookSummary(
-                id: "snapshot-book-1",
-                title: "Snapshot",
+                id: "history-book-1",
+                title: "History",
                 subtitle: "Fallback source",
                 priceText: "$12.00"
             )
@@ -102,7 +102,7 @@ final class FeatureHomeViewModelTests: XCTestCase {
         ]
         let repository = SequencedBookFeedReadRepository(
             results: [
-                .success(BookFeed(books: snapshotBooks, source: .snapshot)),
+                .success(BookFeed(books: historyBooks, source: .history)),
                 .success(BookFeed(books: liveBooks, source: .live))
             ]
         )
@@ -111,7 +111,7 @@ final class FeatureHomeViewModelTests: XCTestCase {
         await viewModel.load()
         XCTAssertEqual(
             viewModel.state,
-            .success(BookFeed(books: snapshotBooks, source: .snapshot))
+            .success(BookFeed(books: historyBooks, source: .history))
         )
 
         await viewModel.refresh()

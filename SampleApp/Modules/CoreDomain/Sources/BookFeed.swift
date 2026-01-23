@@ -10,7 +10,6 @@ import Foundation
 public enum BookFeedSource: String, Sendable, Equatable {
     case live
     case history
-    case snapshot
 }
 
 public struct BookFeed: Sendable, Equatable {
@@ -27,9 +26,5 @@ public struct BookFeed: Sendable, Equatable {
 
     public var isEmpty: Bool {
         books.isEmpty
-    }
-
-    public var isFallback: Bool {
-        source != .live
     }
 }

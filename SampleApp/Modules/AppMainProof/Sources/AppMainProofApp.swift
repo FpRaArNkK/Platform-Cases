@@ -38,8 +38,7 @@ private struct AppMainProofRootView: View {
         )
         let bookFeedRepository = ProofBookFeedReadRepository(
             scenario: activeScenario,
-            liveRepository: liveRepository,
-            snapshotBooks: ProofBooks.snapshot
+            liveRepository: liveRepository
         )
 
         NavigationStack {
@@ -73,7 +72,6 @@ private struct AppMainProofRootView: View {
 private enum ProofScenario: String, CaseIterable, Identifiable {
     case loadingProof = "loading-proof"
     case success
-    case snapshot
     case history
     case empty
     case error
@@ -87,8 +85,6 @@ private enum ProofScenario: String, CaseIterable, Identifiable {
             return "Loading"
         case .success:
             return "Success"
-        case .snapshot:
-            return "Snapshot"
         case .history:
             return "History"
         case .empty:
@@ -124,9 +120,6 @@ private actor ProofBookRepository: BookFeedRepository, BookDetailRepository {
         case .success:
             try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
             return ProofBooks.feed
-        case .snapshot:
-            try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
-            throw ProofBookFeedError.unavailable
         case .history:
             if fetchCount == 1 {
                 try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
@@ -157,7 +150,7 @@ private actor ProofBookRepository: BookFeedRepository, BookDetailRepository {
         case .loadingProof:
             try await Task.sleep(nanoseconds: 5_000_000_000)
             return ProofBooks.detail(id: id)
-        case .success, .snapshot, .history, .empty:
+        case .success, .history, .empty:
             try await Task.sleep(nanoseconds: fetchDelayNanoseconds)
             return ProofBooks.detail(id: id)
         case .error:
@@ -199,17 +192,6 @@ private enum ProofBooks {
             coverURL: URL(string: "https://picsum.photos/seed/sampleapp-proof-3/120/180")
         )
     ]
-
-    static let snapshot: [BookSummary] = [
-        BookSummary(
-            id: "snapshot-book-1",
-            title: "Saved Snapshot",
-            subtitle: "Offline starter data",
-            priceText: "$14.00",
-            coverURL: URL(string: "https://picsum.photos/seed/sampleapp-proof-snapshot-1/120/180")
-        )
-    ]
-
     static func detail(id: String) -> BookDetail {
         BookDetail(
             id: id,
@@ -228,17 +210,14 @@ private enum ProofBooks {
 private actor ProofBookFeedReadRepository: BookFeedReadRepository {
     private let scenario: ProofScenario
     private let liveRepository: any BookFeedRepository
-    private let snapshotBooks: [BookSummary]
     private var lastSuccessfulBooks: [BookSummary]?
 
     init(
         scenario: ProofScenario,
-        liveRepository: any BookFeedRepository,
-        snapshotBooks: [BookSummary]
+        liveRepository: any BookFeedRepository
     ) {
         self.scenario = scenario
         self.liveRepository = liveRepository
-        self.snapshotBooks = snapshotBooks
     }
 
     func fetchBookFeedRead() async throws -> BookFeed {
@@ -261,10 +240,7 @@ private actor ProofBookFeedReadRepository: BookFeedReadRepository {
                 )
             }
 
-            return BookFeed(
-                books: snapshotBooks,
-                source: .snapshot
-            )
+            throw error
         }
     }
 }

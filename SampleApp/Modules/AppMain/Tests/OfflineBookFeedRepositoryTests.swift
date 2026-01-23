@@ -15,7 +15,7 @@ final class OfflineBookFeedRepositoryTests: XCTestCase {
             liveRepository: ImmediateBookFeedRepository(
                 result: .success(Self.liveBooks)
             ),
-            snapshotBooks: Self.snapshotBooks
+            historyStore: InMemoryBookFeedHistoryStore()
         )
 
         let feed = try await repository.fetchBookFeedRead()
@@ -23,17 +23,23 @@ final class OfflineBookFeedRepositoryTests: XCTestCase {
         XCTAssertEqual(feed, BookFeed(books: Self.liveBooks, source: .live))
     }
 
-    func testFetchBookFeedReadReturnsSnapshotWhenUpstreamFailsBeforeAnySuccess() async throws {
+    func testFetchBookFeedReadThrowsWhenUpstreamFailsBeforeAnySuccess() async {
         let repository = OfflineBookFeedRepository(
             liveRepository: ImmediateBookFeedRepository(
                 result: .failure(TestReadError.offline)
             ),
-            snapshotBooks: Self.snapshotBooks
+            historyStore: InMemoryBookFeedHistoryStore()
         )
 
-        let feed = try await repository.fetchBookFeedRead()
-
-        XCTAssertEqual(feed, BookFeed(books: Self.snapshotBooks, source: .snapshot))
+        do {
+            _ = try await repository.fetchBookFeedRead()
+            XCTFail("Expected fetchBookFeedRead to throw")
+        } catch {
+            XCTAssertEqual(
+                (error as NSError).localizedDescription,
+                TestReadError.offline.errorDescription
+            )
+        }
     }
 
     func testFetchBookFeedReadReturnsHistoryWhenUpstreamFailsAfterSuccess() async throws {
@@ -45,7 +51,7 @@ final class OfflineBookFeedRepositoryTests: XCTestCase {
         )
         let repository = OfflineBookFeedRepository(
             liveRepository: liveRepository,
-            snapshotBooks: Self.snapshotBooks
+            historyStore: InMemoryBookFeedHistoryStore()
         )
 
         let liveFeed = try await repository.fetchBookFeedRead()
@@ -63,15 +69,18 @@ final class OfflineBookFeedRepositoryTests: XCTestCase {
             priceText: "$22.00"
         )
     ]
+}
 
-    private static let snapshotBooks = [
-        BookSummary(
-            id: "snapshot-book-1",
-            title: "Snapshot Recovery",
-            subtitle: "Saved fallback data",
-            priceText: "$18.00"
-        )
-    ]
+private actor InMemoryBookFeedHistoryStore: BookFeedHistoryStore {
+    private var books: [BookSummary]?
+
+    func loadBookFeedHistory() async -> [BookSummary]? {
+        books
+    }
+
+    func saveBookFeedHistory(_ books: [BookSummary]) async {
+        self.books = books
+    }
 }
 
 private struct ImmediateBookFeedRepository: BookFeedRepository {

@@ -149,8 +149,6 @@ private extension BookFeedSource {
             return "Live source"
         case .history:
             return "Saved history"
-        case .snapshot:
-            return "Starter snapshot"
         }
     }
 
@@ -160,8 +158,6 @@ private extension BookFeedSource {
             return "You're reading the latest network result."
         case .history:
             return "The app kept the last successful feed while live data is unavailable."
-        case .snapshot:
-            return "The app is showing bundled starter data until live data comes back."
         }
     }
 
@@ -171,8 +167,6 @@ private extension BookFeedSource {
             return "dot.radiowaves.left.and.right"
         case .history:
             return "clock.arrow.circlepath"
-        case .snapshot:
-            return "shippingbox"
         }
     }
 
@@ -182,8 +176,6 @@ private extension BookFeedSource {
             return .blue
         case .history:
             return .orange
-        case .snapshot:
-            return .secondary
         }
     }
 
@@ -193,8 +185,6 @@ private extension BookFeedSource {
             return Color.blue.opacity(0.08)
         case .history:
             return Color.orange.opacity(0.12)
-        case .snapshot:
-            return Color.secondary.opacity(0.12)
         }
     }
 
@@ -204,8 +194,6 @@ private extension BookFeedSource {
             return "Change proof scenario or retry after refreshing the feed."
         case .history:
             return "The saved feed is empty. Retry when live data is available again."
-        case .snapshot:
-            return "The starter snapshot is empty. Retry when live data is available."
         }
     }
 }
