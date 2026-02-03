@@ -21,14 +21,19 @@ struct AppMainProofApp: App {
 
 private struct AppMainProofRootView: View {
     private let forcedScenario: ProofScenario?
+    private let coverImageClient: BookCoverImageClient
     @State private var scenario: ProofScenario
     private let fetchDelayNanoseconds: UInt64
 
     init() {
         let launchConfiguration = ProofLaunchConfiguration.current
+        let coverImagePipeline = ProofBookCoverImagePipeline()
         forcedScenario = launchConfiguration.forcedScenario
         _scenario = State(initialValue: launchConfiguration.initialScenario)
         fetchDelayNanoseconds = launchConfiguration.fetchDelayNanoseconds
+        coverImageClient = BookCoverImageClient { url in
+            await coverImagePipeline.loadImageData(from: url)
+        }
     }
 
     var body: some View {
@@ -47,6 +52,7 @@ private struct AppMainProofRootView: View {
                 bookFeedRepository: bookFeedRepository,
                 bookDetailRepository: liveRepository
             )
+            .bookCoverImageClient(coverImageClient)
             .id(activeScenario)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

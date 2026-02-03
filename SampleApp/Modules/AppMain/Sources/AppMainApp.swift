@@ -14,15 +14,20 @@ import SwiftUI
 struct AppMainApp: App {
     private let bookFeedRepository: any BookFeedReadRepository
     private let bookDetailRepository: any BookDetailRepository
+    private let coverImageClient: BookCoverImageClient
 
     init() {
         let observability = Observability(configuration: .o1Baseline)
         let liveRepository = NetworkBookFeedRepository.stubbed(observability: observability)
+        let coverImagePipeline = BookCoverImagePipeline()
         bookFeedRepository = OfflineBookFeedRepository(
             liveRepository: liveRepository,
             historyStore: UserDefaultsBookFeedHistoryStore()
         )
         bookDetailRepository = liveRepository
+        coverImageClient = BookCoverImageClient { url in
+            await coverImagePipeline.loadImageData(from: url)
+        }
 
         Task {
             await SampleAppBootstrap.emit(using: observability)
@@ -33,7 +38,8 @@ struct AppMainApp: App {
         WindowGroup {
             SampleAppRootView(
                 bookFeedRepository: bookFeedRepository,
-                bookDetailRepository: bookDetailRepository
+                bookDetailRepository: bookDetailRepository,
+                coverImageClient: coverImageClient
             )
         }
     }
@@ -64,13 +70,16 @@ enum SampleAppBootstrap {
 private struct SampleAppRootView: View {
     private let bookFeedRepository: any BookFeedReadRepository
     private let bookDetailRepository: any BookDetailRepository
+    private let coverImageClient: BookCoverImageClient
 
     init(
         bookFeedRepository: any BookFeedReadRepository,
-        bookDetailRepository: any BookDetailRepository
+        bookDetailRepository: any BookDetailRepository,
+        coverImageClient: BookCoverImageClient
     ) {
         self.bookFeedRepository = bookFeedRepository
         self.bookDetailRepository = bookDetailRepository
+        self.coverImageClient = coverImageClient
     }
 
     var body: some View {
@@ -80,6 +89,7 @@ private struct SampleAppRootView: View {
                 bookFeedRepository: bookFeedRepository,
                 bookDetailRepository: bookDetailRepository
             )
+            .bookCoverImageClient(coverImageClient)
         }
     }
 }
