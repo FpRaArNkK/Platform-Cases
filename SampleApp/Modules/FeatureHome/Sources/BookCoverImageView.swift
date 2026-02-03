@@ -9,6 +9,9 @@ import Foundation
 import SwiftUI
 
 struct BookCoverImageView: View {
+    @Environment(\.bookCoverImageClient) private var imageClient
+    @StateObject private var viewModel = BookCoverImageViewModel()
+
     let url: URL?
     let width: CGFloat
     let height: CGFloat
@@ -24,16 +27,16 @@ struct BookCoverImageView: View {
     }
 
     var body: some View {
-        AsyncImage(url: url) { phase in
-            switch phase {
-            case .empty:
+        Group {
+            switch viewModel.state {
+            case .idle, .loading:
                 placeholder(
                     systemImage: "photo",
                     tint: .secondary
                 )
 
             case .success(let image):
-                image
+                Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
                     .frame(width: width, height: height)
@@ -44,13 +47,13 @@ struct BookCoverImageView: View {
                     systemImage: "photo.badge.exclamationmark",
                     tint: .orange
                 )
-
-            @unknown default:
-                placeholder(
-                    systemImage: "photo",
-                    tint: .secondary
-                )
             }
+        }
+        .task(id: url) {
+            await viewModel.load(url: url, client: imageClient)
+        }
+        .onDisappear {
+            viewModel.cancelPendingRequest()
         }
         .frame(width: width, height: height)
         .background(Color(.secondarySystemFill))
