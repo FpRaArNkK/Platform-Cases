@@ -10,5 +10,6 @@ import ProjectDescriptionHelpers
 
 let project = ModuleFactory.makeApp(
     name: "AppMainProof",
-    dependencies: Dependencies.appMainProof
+    dependencies: Dependencies.appMainProof,
+    hasTests: true
 )
