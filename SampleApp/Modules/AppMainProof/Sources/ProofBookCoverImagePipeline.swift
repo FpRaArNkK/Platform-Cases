@@ -6,18 +6,22 @@
 //
 
 import Foundation
+import UIKit
 
 actor ProofBookCoverImagePipeline {
     private let session: URLSession
     private let memoryCache: ProofBookCoverImageMemoryCache
+    private let diskStore: ProofBookCoverImageDiskStore
     private var inFlightRequests: [URL: Task<Data?, Never>] = [:]
 
     init(
         session: URLSession = .shared,
-        memoryCache: ProofBookCoverImageMemoryCache = ProofBookCoverImageMemoryCache()
+        memoryCache: ProofBookCoverImageMemoryCache = ProofBookCoverImageMemoryCache(),
+        diskStore: ProofBookCoverImageDiskStore = ProofBookCoverImageDiskStore()
     ) {
         self.session = session
         self.memoryCache = memoryCache
+        self.diskStore = diskStore
     }
 
     func loadImageData(from url: URL) async -> Data? {
@@ -25,22 +29,37 @@ actor ProofBookCoverImagePipeline {
             return cachedData
         }
 
+        do {
+            if let diskCachedData = try await diskStore.readData(for: url) {
+                if isDecodableImageData(diskCachedData) {
+                    await memoryCache.insert(diskCachedData, for: url)
+                    return diskCachedData
+                }
+
+                try? await diskStore.deleteData(for: url)
+            }
+        } catch {
+            // proof 경로에서도 disk cache는 best-effort다.
+        }
+
         if let inFlightRequest = inFlightRequests[url] {
             return await inFlightRequest.value
         }
 
-        let request = Task<Data?, Never> { [session, memoryCache] in
+        let request = Task<Data?, Never> { [session, memoryCache, diskStore] in
             do {
                 let (data, response) = try await session.data(from: url)
                 guard
                     !Task.isCancelled,
                     let httpResponse = response as? HTTPURLResponse,
-                    200..<300 ~= httpResponse.statusCode
+                    200..<300 ~= httpResponse.statusCode,
+                    self.isDecodableImageData(data)
                 else {
                     return nil
                 }
 
                 await memoryCache.insert(data, for: url)
+                try? await diskStore.writeData(data, for: url)
                 return data
             } catch {
                 return nil
@@ -51,6 +70,10 @@ actor ProofBookCoverImagePipeline {
         let data = await request.value
         inFlightRequests[url] = nil
         return data
+    }
+
+    nonisolated private func isDecodableImageData(_ data: Data) -> Bool {
+        UIImage(data: data) != nil
     }
 }
 

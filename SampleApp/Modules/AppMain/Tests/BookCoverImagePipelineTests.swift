@@ -17,7 +17,7 @@ final class BookCoverImagePipelineTests: XCTestCase {
 
     func testLoadImageDataUsesMemoryCacheAfterFirstSuccess() async {
         let requestCounter = RequestCounter()
-        let imageData = Data("cached-image".utf8)
+        let imageData = Self.validImageData
         let pipeline = BookCoverImagePipeline(session: makeSession())
         let url = URL(string: "https://example.com/book.png")!
 
@@ -46,7 +46,7 @@ final class BookCoverImagePipelineTests: XCTestCase {
     func testLoadImageDataCoalescesInFlightRequests() async {
         let requestCounter = RequestCounter()
         let requestGate = RequestGate()
-        let imageData = Data("shared-image".utf8)
+        let imageData = Self.validImageData
         let pipeline = BookCoverImagePipeline(session: makeSession())
         let url = URL(string: "https://example.com/coalesced.png")!
 
@@ -80,11 +80,96 @@ final class BookCoverImagePipelineTests: XCTestCase {
         XCTAssertEqual(finalRequestCount, 1)
     }
 
+    func testLoadImageDataUsesDiskCacheWhenMemoryCacheIsEmpty() async throws {
+        let requestCounter = RequestCounter()
+        let imageData = Self.validImageData
+        let diskStore = BookCoverImageDiskStore(rootDirectoryURL: makeTemporaryDirectoryURL())
+        let url = URL(string: "https://example.com/disk-hit.png")!
+
+        BookCoverImagePipelineURLProtocol.requestHandler = { request in
+            await requestCounter.record(request)
+            return (
+                HTTPURLResponse(
+                    url: request.url!,
+                    statusCode: 200,
+                    httpVersion: nil,
+                    headerFields: nil
+                )!,
+                imageData
+            )
+        }
+
+        let firstPipeline = BookCoverImagePipeline(
+            session: makeSession(),
+            diskStore: diskStore
+        )
+        _ = await firstPipeline.loadImageData(from: url)
+
+        let secondPipeline = BookCoverImagePipeline(
+            session: makeSession(),
+            diskStore: diskStore
+        )
+        let secondData = await secondPipeline.loadImageData(from: url)
+        let requestCount = await requestCounter.count
+
+        XCTAssertEqual(secondData, imageData)
+        XCTAssertEqual(requestCount, 1)
+    }
+
+    func testLoadImageDataDeletesCorruptedDiskFileAndFallsBackToNetwork() async throws {
+        let requestCounter = RequestCounter()
+        let diskStore = BookCoverImageDiskStore(rootDirectoryURL: makeTemporaryDirectoryURL())
+        let validImageData = Self.validImageData
+        let corruptedData = Data("not-an-image".utf8)
+        let url = URL(string: "https://example.com/corrupted.png")!
+
+        try await diskStore.writeData(corruptedData, for: url)
+
+        BookCoverImagePipelineURLProtocol.requestHandler = { request in
+            await requestCounter.record(request)
+            return (
+                HTTPURLResponse(
+                    url: request.url!,
+                    statusCode: 200,
+                    httpVersion: nil,
+                    headerFields: nil
+                )!,
+                validImageData
+            )
+        }
+
+        let pipeline = BookCoverImagePipeline(
+            session: makeSession(),
+            diskStore: diskStore
+        )
+        let data = await pipeline.loadImageData(from: url)
+        let requestCount = await requestCounter.count
+        let storedData = try await diskStore.readData(for: url)
+
+        XCTAssertEqual(data, validImageData)
+        XCTAssertEqual(requestCount, 1)
+        XCTAssertEqual(storedData, validImageData)
+    }
+
     private func makeSession() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [BookCoverImagePipelineURLProtocol.self]
         return URLSession(configuration: configuration)
     }
+
+    private func makeTemporaryDirectoryURL() -> URL {
+        let directoryURL = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(
+            at: directoryURL,
+            withIntermediateDirectories: true
+        )
+        return directoryURL
+    }
+
+    private static let validImageData = Data(
+        base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9sotN3sAAAAASUVORK5CYII="
+    )!
 }
 
 private final class BookCoverImagePipelineURLProtocol: URLProtocol {
