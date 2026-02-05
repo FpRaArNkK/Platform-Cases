@@ -17,8 +17,14 @@ final class BookCoverImagePipelineTests: XCTestCase {
 
     func testLoadImageDataUsesMemoryCacheAfterFirstSuccess() async {
         let requestCounter = RequestCounter()
+        let signalRecorder = RuntimeSignalRecorder()
         let imageData = Self.validImageData
-        let pipeline = BookCoverImagePipeline(session: makeSession())
+        let diskStore = BookCoverImageDiskStore(rootDirectoryURL: makeTemporaryDirectoryURL())
+        let pipeline = BookCoverImagePipeline(
+            session: makeSession(),
+            diskStore: diskStore,
+            runtimeSignalSink: signalRecorder
+        )
         let url = URL(string: "https://example.com/book.png")!
 
         BookCoverImagePipelineURLProtocol.requestHandler = { request in
@@ -37,17 +43,31 @@ final class BookCoverImagePipelineTests: XCTestCase {
         let firstData = await pipeline.loadImageData(from: url)
         let secondData = await pipeline.loadImageData(from: url)
         let requestCount = await requestCounter.count
+        let recordedSignals = await signalRecorder.signals
 
         XCTAssertEqual(firstData, imageData)
         XCTAssertEqual(secondData, imageData)
         XCTAssertEqual(requestCount, 1)
+        XCTAssertEqual(
+            recordedSignals,
+            [
+                .bookCoverImageCacheMiss,
+                .bookCoverImageCacheHit(layer: .memory)
+            ]
+        )
     }
 
     func testLoadImageDataCoalescesInFlightRequests() async {
         let requestCounter = RequestCounter()
         let requestGate = RequestGate()
+        let signalRecorder = RuntimeSignalRecorder()
         let imageData = Self.validImageData
-        let pipeline = BookCoverImagePipeline(session: makeSession())
+        let diskStore = BookCoverImageDiskStore(rootDirectoryURL: makeTemporaryDirectoryURL())
+        let pipeline = BookCoverImagePipeline(
+            session: makeSession(),
+            diskStore: diskStore,
+            runtimeSignalSink: signalRecorder
+        )
         let url = URL(string: "https://example.com/coalesced.png")!
 
         BookCoverImagePipelineURLProtocol.requestHandler = { request in
@@ -74,16 +94,25 @@ final class BookCoverImagePipelineTests: XCTestCase {
         let resolvedFirstData = await firstData
         let resolvedSecondData = await secondData
         let finalRequestCount = await requestCounter.count
+        let recordedSignals = await signalRecorder.signals
 
         XCTAssertEqual(resolvedFirstData, imageData)
         XCTAssertEqual(resolvedSecondData, imageData)
         XCTAssertEqual(finalRequestCount, 1)
+        XCTAssertEqual(
+            recordedSignals,
+            [
+                .bookCoverImageCacheMiss,
+                .bookCoverImageCoalescingHit
+            ]
+        )
     }
 
     func testLoadImageDataUsesDiskCacheWhenMemoryCacheIsEmpty() async throws {
         let requestCounter = RequestCounter()
         let imageData = Self.validImageData
         let diskStore = BookCoverImageDiskStore(rootDirectoryURL: makeTemporaryDirectoryURL())
+        let signalRecorder = RuntimeSignalRecorder()
         let url = URL(string: "https://example.com/disk-hit.png")!
 
         BookCoverImagePipelineURLProtocol.requestHandler = { request in
@@ -107,18 +136,27 @@ final class BookCoverImagePipelineTests: XCTestCase {
 
         let secondPipeline = BookCoverImagePipeline(
             session: makeSession(),
-            diskStore: diskStore
+            diskStore: diskStore,
+            runtimeSignalSink: signalRecorder
         )
         let secondData = await secondPipeline.loadImageData(from: url)
         let requestCount = await requestCounter.count
+        let recordedSignals = await signalRecorder.signals
 
         XCTAssertEqual(secondData, imageData)
         XCTAssertEqual(requestCount, 1)
+        XCTAssertEqual(
+            recordedSignals,
+            [
+                .bookCoverImageCacheHit(layer: .disk)
+            ]
+        )
     }
 
     func testLoadImageDataDeletesCorruptedDiskFileAndFallsBackToNetwork() async throws {
         let requestCounter = RequestCounter()
         let diskStore = BookCoverImageDiskStore(rootDirectoryURL: makeTemporaryDirectoryURL())
+        let signalRecorder = RuntimeSignalRecorder()
         let validImageData = Self.validImageData
         let corruptedData = Data("not-an-image".utf8)
         let url = URL(string: "https://example.com/corrupted.png")!
@@ -140,15 +178,24 @@ final class BookCoverImagePipelineTests: XCTestCase {
 
         let pipeline = BookCoverImagePipeline(
             session: makeSession(),
-            diskStore: diskStore
+            diskStore: diskStore,
+            runtimeSignalSink: signalRecorder
         )
         let data = await pipeline.loadImageData(from: url)
         let requestCount = await requestCounter.count
         let storedData = try await diskStore.readData(for: url)
+        let recordedSignals = await signalRecorder.signals
 
         XCTAssertEqual(data, validImageData)
         XCTAssertEqual(requestCount, 1)
         XCTAssertEqual(storedData, validImageData)
+        XCTAssertEqual(
+            recordedSignals,
+            [
+                .bookCoverImageDiskFallback(reason: .corruptedFile),
+                .bookCoverImageCacheMiss
+            ]
+        )
     }
 
     private func makeSession() -> URLSession {
@@ -237,5 +284,17 @@ private actor RequestGate {
         isOpen = true
         continuations.forEach { $0.resume() }
         continuations.removeAll()
+    }
+}
+
+private actor RuntimeSignalRecorder: SampleAppRuntimeSignalSink {
+    private var storedSignals: [SampleAppRuntimeSignal] = []
+
+    func record(_ signal: SampleAppRuntimeSignal) {
+        storedSignals.append(signal)
+    }
+
+    var signals: [SampleAppRuntimeSignal] {
+        storedSignals
     }
 }

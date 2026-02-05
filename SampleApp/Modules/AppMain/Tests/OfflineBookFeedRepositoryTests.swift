@@ -61,6 +61,36 @@ final class OfflineBookFeedRepositoryTests: XCTestCase {
         XCTAssertEqual(historyFeed, BookFeed(books: Self.liveBooks, source: .history))
     }
 
+    func testFetchBookFeedReadRecordsLiveHistoryLiveSourceTransitions() async throws {
+        let signalRecorder = RuntimeSignalRecorder()
+        let liveRepository = SequencedBookFeedRepository(
+            results: [
+                .success(Self.liveBooks),
+                .failure(TestReadError.offline),
+                .success(Self.liveBooks)
+            ]
+        )
+        let repository = OfflineBookFeedRepository(
+            liveRepository: liveRepository,
+            historyStore: InMemoryBookFeedHistoryStore(),
+            runtimeSignalSink: signalRecorder
+        )
+
+        _ = try await repository.fetchBookFeedRead()
+        _ = try await repository.fetchBookFeedRead()
+        _ = try await repository.fetchBookFeedRead()
+
+        let recordedSignals = await signalRecorder.signals
+
+        XCTAssertEqual(
+            recordedSignals,
+            [
+                .bookFeedSourceTransition(from: .live, to: .history),
+                .bookFeedSourceTransition(from: .history, to: .live)
+            ]
+        )
+    }
+
     private static let liveBooks = [
         BookSummary(
             id: "book-1",
@@ -112,5 +142,17 @@ private enum TestReadError: LocalizedError {
         case .offline:
             return "Offline read path for testing."
         }
+    }
+}
+
+private actor RuntimeSignalRecorder: SampleAppRuntimeSignalSink {
+    private var storedSignals: [SampleAppRuntimeSignal] = []
+
+    func record(_ signal: SampleAppRuntimeSignal) {
+        storedSignals.append(signal)
+    }
+
+    var signals: [SampleAppRuntimeSignal] {
+        storedSignals
     }
 }

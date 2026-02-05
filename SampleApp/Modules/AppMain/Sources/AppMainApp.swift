@@ -18,11 +18,13 @@ struct AppMainApp: App {
 
     init() {
         let observability = Observability(configuration: .o1Baseline)
+        let runtimeSignalEmitter = SampleAppRuntimeSignalEmitter(observability: observability)
         let liveRepository = NetworkBookFeedRepository.stubbed(observability: observability)
-        let coverImagePipeline = BookCoverImagePipeline()
+        let coverImagePipeline = BookCoverImagePipeline(runtimeSignalSink: runtimeSignalEmitter)
         bookFeedRepository = OfflineBookFeedRepository(
             liveRepository: liveRepository,
-            historyStore: UserDefaultsBookFeedHistoryStore()
+            historyStore: UserDefaultsBookFeedHistoryStore(),
+            runtimeSignalSink: runtimeSignalEmitter
         )
         bookDetailRepository = liveRepository
         coverImageClient = BookCoverImageClient { url in

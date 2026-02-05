@@ -13,20 +13,24 @@ actor BookCoverImagePipeline {
     private let session: URLSession
     private let memoryCache: BookCoverImageMemoryCache
     private let diskStore: BookCoverImageDiskStore
+    private let runtimeSignalSink: (any SampleAppRuntimeSignalSink)?
     private var inFlightRequests: [URL: Task<Data?, Never>] = [:]
 
     init(
         session: URLSession = .shared,
         memoryCache: BookCoverImageMemoryCache = BookCoverImageMemoryCache(),
-        diskStore: BookCoverImageDiskStore = BookCoverImageDiskStore()
+        diskStore: BookCoverImageDiskStore = BookCoverImageDiskStore(),
+        runtimeSignalSink: (any SampleAppRuntimeSignalSink)? = nil
     ) {
         self.session = session
         self.memoryCache = memoryCache
         self.diskStore = diskStore
+        self.runtimeSignalSink = runtimeSignalSink
     }
 
     func loadImageData(from url: URL) async -> Data? {
         if let cachedData = await memoryCache.data(for: url) {
+            await runtimeSignalSink?.record(.bookCoverImageCacheHit(layer: .memory))
             return cachedData
         }
 
@@ -34,19 +38,25 @@ actor BookCoverImagePipeline {
             if let diskCachedData = try await diskStore.readData(for: url) {
                 if isDecodableImageData(diskCachedData) {
                     await memoryCache.insert(diskCachedData, for: url)
+                    await runtimeSignalSink?.record(.bookCoverImageCacheHit(layer: .disk))
                     return diskCachedData
                 }
 
                 try? await diskStore.deleteData(for: url)
+                await runtimeSignalSink?.record(
+                    .bookCoverImageDiskFallback(reason: .corruptedFile)
+                )
             }
         } catch {
             // disk cache는 best-effort 후보 경로이므로 read 실패는 network fallback으로 넘긴다.
         }
 
         if let inFlightRequest = inFlightRequests[url] {
+            await runtimeSignalSink?.record(.bookCoverImageCoalescingHit)
             return await inFlightRequest.value
         }
 
+        await runtimeSignalSink?.record(.bookCoverImageCacheMiss)
         let request = Task<Data?, Never> { [session, memoryCache, diskStore] in
             do {
                 let (data, response) = try await session.data(from: url)
