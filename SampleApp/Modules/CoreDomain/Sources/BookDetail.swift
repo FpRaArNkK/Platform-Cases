@@ -7,7 +7,7 @@
 
 import Foundation
 
-public struct BookDetail: Sendable, Identifiable, Equatable {
+public struct BookDetail: Sendable, Identifiable, Equatable, Codable {
     public let id: String
     public let title: String
     public let subtitle: String

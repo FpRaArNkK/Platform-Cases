@@ -21,12 +21,16 @@ struct AppMainApp: App {
         let runtimeSignalEmitter = SampleAppRuntimeSignalEmitter(observability: observability)
         let liveRepository = NetworkBookFeedRepository.stubbed(observability: observability)
         let coverImagePipeline = BookCoverImagePipeline(runtimeSignalSink: runtimeSignalEmitter)
+        let detailRepository = OfflineBookDetailRepository(
+            liveRepository: liveRepository,
+            cacheStore: UserDefaultsBookDetailCacheStore()
+        )
         bookFeedRepository = OfflineBookFeedRepository(
             liveRepository: liveRepository,
             historyStore: UserDefaultsBookFeedHistoryStore(),
             runtimeSignalSink: runtimeSignalEmitter
         )
-        bookDetailRepository = liveRepository
+        bookDetailRepository = detailRepository
         coverImageClient = BookCoverImageClient { url in
             await coverImagePipeline.loadImageData(from: url)
         }
