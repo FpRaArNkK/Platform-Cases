@@ -41,6 +41,9 @@ private struct AppMainProofRootView: View {
             scenario: activeScenario,
             fetchDelayNanoseconds: fetchDelayNanoseconds
         )
+        let bookDetailRepository = ProofBookDetailRepository(
+            liveRepository: liveRepository
+        )
         let bookFeedRepository = ProofBookFeedReadRepository(
             scenario: activeScenario,
             liveRepository: liveRepository
@@ -50,7 +53,7 @@ private struct AppMainProofRootView: View {
             FeatureHomeView(
                 title: "Book Feed",
                 bookFeedRepository: bookFeedRepository,
-                bookDetailRepository: liveRepository
+                bookDetailRepository: bookDetailRepository
             )
             .bookCoverImageClient(coverImageClient)
             .id(activeScenario)
@@ -72,6 +75,29 @@ private struct AppMainProofRootView: View {
 
     private var activeScenario: ProofScenario {
         forcedScenario ?? scenario
+    }
+}
+
+actor ProofBookDetailRepository: BookDetailRepository {
+    private let liveRepository: any BookDetailRepository
+    private var lastSuccessfulDetails: [String: BookDetail] = [:]
+
+    init(liveRepository: any BookDetailRepository) {
+        self.liveRepository = liveRepository
+    }
+
+    func fetchBookDetail(id: String) async throws -> BookDetail {
+        do {
+            let detail = try await liveRepository.fetchBookDetail(id: id)
+            lastSuccessfulDetails[id] = detail
+            return detail
+        } catch {
+            if let cachedDetail = lastSuccessfulDetails[id] {
+                return cachedDetail
+            }
+
+            throw error
+        }
     }
 }
 

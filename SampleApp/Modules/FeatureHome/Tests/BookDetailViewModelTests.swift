@@ -73,6 +73,29 @@ final class BookDetailViewModelTests: XCTestCase {
 
         XCTAssertEqual(viewModel.state, .success(detail))
     }
+
+    func testRetryShowsSuccessWhenRepositoryReturnsCachedFallback() async {
+        let cachedDetail = BookDetail(
+            id: "book-3",
+            title: "Cached Detail",
+            subtitle: "Second consumer fallback",
+            authors: "Platform Cases Team",
+            publisher: "SampleApp Press",
+            publicationYear: "2026",
+            priceText: "$21.00",
+            descriptionText: "Cached detail fallback should still end in a success state.",
+            coverURL: URL(string: "https://example.com/book-3.png")
+        )
+        let repository = ImmediateBookDetailRepository(result: .success(cachedDetail))
+        let viewModel = BookDetailViewModel(
+            bookID: cachedDetail.id,
+            bookDetailRepository: repository
+        )
+
+        await viewModel.retry()
+
+        XCTAssertEqual(viewModel.state, .success(cachedDetail))
+    }
 }
 
 private struct ImmediateBookDetailRepository: BookDetailRepository {
