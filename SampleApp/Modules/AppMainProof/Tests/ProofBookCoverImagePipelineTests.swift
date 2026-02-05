@@ -18,7 +18,11 @@ final class ProofBookCoverImagePipelineTests: XCTestCase {
     func testLoadImageDataUsesMemoryCacheAfterFirstSuccess() async {
         let requestCounter = RequestCounter()
         let imageData = Self.validImageData
-        let pipeline = ProofBookCoverImagePipeline(session: makeSession())
+        let diskStore = ProofBookCoverImageDiskStore(rootDirectoryURL: makeTemporaryDirectoryURL())
+        let pipeline = ProofBookCoverImagePipeline(
+            session: makeSession(),
+            diskStore: diskStore
+        )
         let url = URL(string: "https://example.com/proof-book.png")!
 
         ProofBookCoverImagePipelineURLProtocol.requestHandler = { request in
@@ -83,7 +87,11 @@ final class ProofBookCoverImagePipelineTests: XCTestCase {
         let requestCounter = RequestCounter()
         let requestGate = RequestGate()
         let imageData = Self.validImageData
-        let pipeline = ProofBookCoverImagePipeline(session: makeSession())
+        let diskStore = ProofBookCoverImageDiskStore(rootDirectoryURL: makeTemporaryDirectoryURL())
+        let pipeline = ProofBookCoverImagePipeline(
+            session: makeSession(),
+            diskStore: diskStore
+        )
         let url = URL(string: "https://example.com/proof-coalesced.png")!
 
         ProofBookCoverImagePipelineURLProtocol.requestHandler = { request in
@@ -103,6 +111,7 @@ final class ProofBookCoverImagePipelineTests: XCTestCase {
         async let firstData = pipeline.loadImageData(from: url)
         async let secondData = pipeline.loadImageData(from: url)
 
+        await Task.yield()
         await requestGate.open()
 
         let resolvedFirstData = await firstData
